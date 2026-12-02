@@ -110,6 +110,8 @@
     const idxPledge = findRow(rows, "未還本金");
     if (idxPledge !== -1) {
       for (let i = idxPledge + 1; i < Math.min(idxPledge + 8, rows.length); i++) {
+        const rowText = (rows[i] || []).join(" ");
+        if (rowText.includes("保險借款")) break;
         const dt = cellAt(rows[i], 0);
         if (/^\d{4}\/\d+\/\d+$/.test(dt)) {
           pledge.push({

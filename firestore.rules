@@ -9,70 +9,28 @@ service cloud.firestore {
     //
     // 本規則僅允許單一已驗證擁有者於專屬使用者命名空間存取三個子集合：
     //
-    // 1. 集合路徑：/users/{uid}/playbook/{docId}
-    //    文件編號：1 至 128 字元之字串
-    //    欄位說明（上限 60 個欄位）：
-    //      * lessonStatus: map (選填，最多 60 鍵，儲存各堂課學習狀態)
-    //      * lessonNotes: map (選填，最多 60 鍵，儲存各堂課筆記)
-    //      * exerciseAnswers: map (選填，最多 60 鍵，儲存演練作答)
-    //      * reviewLogs: list (選填，最多 500 筆，復盤快照陣列)
-    //      * checklistMode: string (選填，僅限 'weeklyCore' 或 'dailySatellite')
-    //      * activeTab: string (選填，最長 32 字元)
-    //      * id / lessonId: string (選填，1 至 64 字元)
-    //      * status: string (選填，僅限 'todo'、'doing' 或 'done')
-    //      * title: string (選填，最長 200 字元)
-    //      * note / notes: string (選填，最長 10000 字元)
-    //      * answer: string (選填，最長 20000 字元)
-    //      * summary: string (選填，最長 5000 字元)
-    //      * content: string (選填，最長 30000 字元)
-    //      * tags: list (選填，最多 20 筆)
-    //      * completed: bool (選填)
-    //      * progress: number (選填，0 至 100)
-    //      * version: string 或 int (選填)
-    //      * uid: string (選填，必須等於 request.auth.uid 且不可修改)
-    //      * createdAt: timestamp / int / string (選填，建立後不可修改)
-    //      * updatedAt: timestamp / int / string (選填)
+    // 1. 集合路徑：/users/{uid}/playbook/{docId}（實際文件為 state）
+    //    允許欄位：lessonStatus, lessonNotes, reviewLogs, exerciseAnswers, updatedAt
+    //      * lessonStatus: map (必填，最多 40 鍵)
+    //      * lessonNotes: map (必填，最多 40 鍵)
+    //      * exerciseAnswers: map (必填，最多 40 鍵)
+    //      * reviewLogs: list (必填，最多 500 筆)
+    //      * updatedAt: null、string (最長 40 字元) 或 timestamp (必填)
     //
-    // 2. 集合路徑：/users/{uid}/finance/{docId}
-    //    文件編號：1 至 128 字元之字串
-    //    欄位說明（上限 60 個欄位）：
-    //      * 非負數值欄位 (0 至 1,000,000,000,000)：
-    //        cash, cashBalance, totalAssets, coreCapital, satelliteCapital,
-    //        marketValue, costBasis, shares, quantity, price, avgCost,
-    //        targetPrice, stopLoss, capital, budget, income, expense,
-    //        dividend, debt, loan, marginDebt
-    //      * 可正負數值欄位 (-1,000,000,000,000 至 1,000,000,000,000)：
-    //        netWorth, pnl, unrealizedPnl, realizedPnl, amount, balance,
-    //        returnPct, weightPct, allocationPct, leverageRatio,
-    //        marginMaintenance, ratio, total, value
-    //      * 百分比欄位 (0 至 100)：targetCorePct, targetSatellitePct
-    //      * 短代碼字串欄位 (最長 64 字元)：
-    //        id, symbol, ticker, code, currency, type, category, account,
-    //        broker, status, date, month, period, side
-    //      * 標籤字串欄位 (最長 200 字元)：title, name, label
-    //      * 備註字串欄位 (最長 5000 字元)：note, memo, description
-    //      * 複合集合欄位：
-    //        holdings, positions, transactions, records, entries, items, cashflows
-    //        (list 最多 200 筆，或 map 最多 60 鍵)
-    //        accounts, allocations, assets, liabilities
-    //        (list 最多 100 筆，或 map 最多 60 鍵)
-    //        tags (list 最多 20 筆)
-    //      * version, uid, createdAt, updatedAt：同上驗證與不可變保護
+    // 2. 集合路徑：/users/{uid}/finance/{docId}（實際文件為 latest）
+    //    允許欄位：updatedAt, sourceSpreadsheetId, marketIndex, cashflow,
+    //              holdings, loans, collateralAndMargin, grandmaPassive, summary
+    //      * updatedAt: string (1 至 40 字元) 或 timestamp (必填)
+    //      * sourceSpreadsheetId: string (選填，最長 128 字元)
+    //      * marketIndex: number (選填)
+    //      * holdings: list (必填，最多 100 筆)
+    //      * cashflow, loans, collateralAndMargin, grandmaPassive, summary:
+    //        map (必填，各最多 20 鍵)
     //
-    // 3. 集合路徑：/users/{uid}/reviews/{docId}
-    //    文件編號：1 至 128 字元之字串
-    //    欄位說明（上限 60 個欄位）：
-    //      * id: int (>= 0) 或 string (1 至 128 字元，選填)
-    //      * mode: string (選填，1 至 64 字元)
-    //      * date: string (選填，1 至 32 字元)
-    //      * indexClose: string (選填，最長 64 字元)
-    //      * scenario: string (選填，最長 128 字元)
-    //      * plan: string (選填，最長 2000 字元)
-    //      * checkedCount: int (選填，0 至 100)
-    //      * totalCount: int (選填，0 至 100)
-    //      * note: string (選填，最長 5000 字元)
-    //      * items / checkedItems: list (選填，最多 100 筆)
-    //      * uid, createdAt, updatedAt：同上驗證與不可變保護
+    // 3. 集合路徑：/users/{uid}/reviews/{docId}（選填單筆復盤文件）
+    //    允許欄位：id, mode, date, indexClose, scenario, plan,
+    //              checkedCount, totalCount, note, updatedAt
+    //      * 各欄位皆為選填，驗證基本型別與合理長度上限
     //
     // ===============================================================
 
@@ -89,7 +47,7 @@ service cloud.firestore {
         request.auth.token.email_verified == true;
     }
 
-    // 驗證呼叫者為路徑擁有人且通過單一擁有者白名單檢查
+    // 驗證呼叫者為路徑擁有人且通過白名單檢查
     function isOwner(uid) {
       return isVerifiedOwner() && request.auth.uid == uid;
     }
@@ -104,10 +62,10 @@ service cloud.firestore {
       return docId is string && docId.size() > 0 && docId.size() <= 128;
     }
 
-    // 驗證寫入資料基本結構：必須為 map、鍵數量不超過 60、且禁止寫入權限提升欄位
+    // 驗證寫入資料基本結構：必須為 map、鍵數量不超過 40、且禁止權限提升欄位
     function isValidBasePayload(data) {
       return data is map &&
-        data.keys().size() <= 60 &&
+        data.keys().size() <= 40 &&
         !data.keys().hasAny(['role', 'roles', 'isAdmin', 'permissions']);
     }
 
@@ -125,14 +83,24 @@ service cloud.firestore {
          (!('uid' in oldData) || newData.uid == oldData.uid));
     }
 
-    // 驗證建立時間欄位一旦寫入後於更新時不可修改或刪除
+    // 驗證建立時間欄位一旦存在後於更新時不可修改或刪除
     function createdAtNotModified() {
       return !('createdAt' in resource.data) ||
         ('createdAt' in request.resource.data &&
          request.resource.data.createdAt == resource.data.createdAt);
     }
 
-    // 驗證選填字串欄位之型別與長度上下限
+    // 驗證 map 型別與鍵數量上限
+    function isValidMapSize(val, maxKeys) {
+      return val is map && val.keys().size() <= maxKeys;
+    }
+
+    // 驗證 list 型別與筆數上限
+    function isValidListSize(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    // 驗證選填字串型別與長度上下限
     function isValidOptionalString(data, field, minLen, maxLen) {
       return !(field in data) ||
         (data[field] is string &&
@@ -140,187 +108,58 @@ service cloud.firestore {
          data[field].size() <= maxLen);
     }
 
-    // 驗證選填數值欄位之型別與合理數值區間（同時排除 NaN 與 Infinity）
-    function isValidOptionalNumber(data, field, minVal, maxVal) {
-      return !(field in data) ||
-        (data[field] is number &&
-         data[field] >= minVal &&
-         data[field] <= maxVal);
-    }
-
-    // 驗證選填整數欄位之型別與合理數值區間
-    function isValidOptionalInt(data, field, minVal, maxVal) {
-      return !(field in data) ||
-        (data[field] is int &&
-         data[field] >= minVal &&
-         data[field] <= maxVal);
-    }
-
-    // 驗證選填布林欄位
-    function isValidOptionalBool(data, field) {
-      return !(field in data) || data[field] is bool;
-    }
-
-    // 驗證選填陣列欄位長度上限
-    function isValidOptionalList(data, field, maxSize) {
-      return !(field in data) ||
-        (data[field] is list && data[field].size() <= maxSize);
-    }
-
-    // 驗證選填 map 欄位鍵數量上限
-    function isValidOptionalMap(data, field, maxKeys) {
-      return !(field in data) ||
-        (data[field] is map && data[field].keys().size() <= maxKeys);
-    }
-
-    // 驗證選填複合欄位（可為受限長度陣列或受限鍵數 map）
-    function isValidOptionalListOrMap(data, field, maxListSize, maxMapKeys) {
-      return !(field in data) ||
-        (data[field] is list && data[field].size() <= maxListSize) ||
-        (data[field] is map && data[field].keys().size() <= maxMapKeys);
-    }
-
-    // 驗證選填時間戳記欄位（支援 Firestore timestamp、毫秒整數或 ISO 日期字串）
-    function isValidOptionalTimestampLike(data, field) {
-      return !(field in data) ||
-        data[field] is timestamp ||
-        (data[field] is int && data[field] >= 0 && data[field] <= 9999999999999) ||
-        (data[field] is string && data[field].size() > 0 && data[field].size() <= 40);
-    }
-
-    // 驗證選填版本號欄位
-    function isValidOptionalVersion(data) {
-      return !('version' in data) ||
-        (data.version is string && data.version.size() > 0 && data.version.size() <= 32) ||
-        (data.version is int && data.version >= 1 && data.version <= 1000);
-    }
-
     // ===============================================================
     // 領域資料驗證器 (Domain Validators)
     // ===============================================================
 
-    // 驗證 playbook 子集合文件，避免體積膨脹或無效型別
+    // 驗證 playbook 子集合文件（users/{uid}/playbook/state）
     function isValidPlaybookDoc(data) {
-      return isValidOptionalMap(data, 'lessonStatus', 60) &&
-        isValidOptionalMap(data, 'lessonNotes', 60) &&
-        isValidOptionalMap(data, 'exerciseAnswers', 60) &&
-        isValidOptionalList(data, 'reviewLogs', 500) &&
-        (!('checklistMode' in data) ||
-         (data.checklistMode is string &&
-          data.checklistMode in ['weeklyCore', 'dailySatellite'])) &&
-        isValidOptionalString(data, 'activeTab', 1, 32) &&
-        isValidOptionalString(data, 'id', 1, 64) &&
-        isValidOptionalString(data, 'lessonId', 1, 64) &&
-        (!('status' in data) ||
-         (data.status is string && data.status in ['todo', 'doing', 'done'])) &&
-        isValidOptionalString(data, 'title', 0, 200) &&
-        isValidOptionalString(data, 'note', 0, 10000) &&
-        isValidOptionalString(data, 'notes', 0, 10000) &&
-        isValidOptionalString(data, 'answer', 0, 20000) &&
-        isValidOptionalString(data, 'summary', 0, 5000) &&
-        isValidOptionalString(data, 'content', 0, 30000) &&
-        isValidOptionalList(data, 'tags', 20) &&
-        isValidOptionalBool(data, 'completed') &&
-        isValidOptionalNumber(data, 'progress', 0, 100) &&
-        isValidOptionalVersion(data) &&
-        isValidOptionalTimestampLike(data, 'createdAt') &&
-        isValidOptionalTimestampLike(data, 'updatedAt');
+      return data.keys().hasOnly([
+          'lessonStatus', 'lessonNotes', 'reviewLogs', 'exerciseAnswers', 'updatedAt'
+        ]) &&
+        data.keys().hasAll([
+          'lessonStatus', 'lessonNotes', 'reviewLogs', 'exerciseAnswers', 'updatedAt'
+        ]) &&
+        isValidMapSize(data.lessonStatus, 40) &&
+        isValidMapSize(data.lessonNotes, 40) &&
+        isValidMapSize(data.exerciseAnswers, 40) &&
+        isValidListSize(data.reviewLogs, 500) &&
+        (data.updatedAt == null ||
+         data.updatedAt is timestamp ||
+         (data.updatedAt is string && data.updatedAt.size() <= 40));
     }
 
-    // 驗證 finance 資產、資金與部位文件之非負數值欄位
-    function isValidFinancePositiveNumbers(data) {
-      return isValidOptionalNumber(data, 'cash', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'cashBalance', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'totalAssets', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'coreCapital', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'satelliteCapital', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'marketValue', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'costBasis', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'shares', 0, 1000000000) &&
-        isValidOptionalNumber(data, 'quantity', 0, 1000000000) &&
-        isValidOptionalNumber(data, 'price', 0, 100000000) &&
-        isValidOptionalNumber(data, 'avgCost', 0, 100000000) &&
-        isValidOptionalNumber(data, 'targetPrice', 0, 100000000) &&
-        isValidOptionalNumber(data, 'stopLoss', 0, 100000000) &&
-        isValidOptionalNumber(data, 'capital', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'budget', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'income', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'expense', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'dividend', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'debt', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'loan', 0, 1000000000000) &&
-        isValidOptionalNumber(data, 'marginDebt', 0, 1000000000000);
-    }
-
-    // 驗證 finance 有正負號之金額、損益與比例欄位
-    function isValidFinanceSignedNumbers(data) {
-      return isValidOptionalNumber(data, 'netWorth', -1000000000000, 1000000000000) &&
-        isValidOptionalNumber(data, 'pnl', -1000000000000, 1000000000000) &&
-        isValidOptionalNumber(data, 'unrealizedPnl', -1000000000000, 1000000000000) &&
-        isValidOptionalNumber(data, 'realizedPnl', -1000000000000, 1000000000000) &&
-        isValidOptionalNumber(data, 'amount', -1000000000000, 1000000000000) &&
-        isValidOptionalNumber(data, 'balance', -1000000000000, 1000000000000) &&
-        isValidOptionalNumber(data, 'total', -1000000000000, 1000000000000) &&
-        isValidOptionalNumber(data, 'value', -1000000000000, 1000000000000) &&
-        isValidOptionalNumber(data, 'returnPct', -1000, 100000) &&
-        isValidOptionalNumber(data, 'weightPct', 0, 100) &&
-        isValidOptionalNumber(data, 'allocationPct', 0, 100) &&
-        isValidOptionalNumber(data, 'targetCorePct', 0, 100) &&
-        isValidOptionalNumber(data, 'targetSatellitePct', 0, 100) &&
-        isValidOptionalNumber(data, 'leverageRatio', 0, 20) &&
-        isValidOptionalNumber(data, 'marginMaintenance', 0, 10000) &&
-        isValidOptionalNumber(data, 'ratio', -10000, 10000);
-    }
-
-    // 驗證 finance 字串與集合欄位，防止不合理體積與型別錯誤
-    function isValidFinanceStringsAndContainers(data) {
-      return isValidOptionalString(data, 'id', 1, 64) &&
-        isValidOptionalString(data, 'symbol', 1, 64) &&
-        isValidOptionalString(data, 'ticker', 1, 64) &&
-        isValidOptionalString(data, 'code', 1, 64) &&
-        isValidOptionalString(data, 'currency', 1, 16) &&
-        isValidOptionalString(data, 'type', 1, 64) &&
-        isValidOptionalString(data, 'category', 0, 64) &&
-        isValidOptionalString(data, 'account', 0, 64) &&
-        isValidOptionalString(data, 'broker', 0, 64) &&
-        isValidOptionalString(data, 'status', 1, 64) &&
-        isValidOptionalString(data, 'date', 1, 32) &&
-        isValidOptionalString(data, 'month', 1, 16) &&
-        isValidOptionalString(data, 'period', 1, 32) &&
-        isValidOptionalString(data, 'side', 1, 16) &&
-        isValidOptionalString(data, 'title', 0, 200) &&
-        isValidOptionalString(data, 'name', 0, 200) &&
-        isValidOptionalString(data, 'label', 0, 200) &&
-        isValidOptionalString(data, 'note', 0, 5000) &&
-        isValidOptionalString(data, 'memo', 0, 5000) &&
-        isValidOptionalString(data, 'description', 0, 5000) &&
-        isValidOptionalListOrMap(data, 'holdings', 200, 60) &&
-        isValidOptionalListOrMap(data, 'positions', 200, 60) &&
-        isValidOptionalListOrMap(data, 'transactions', 200, 60) &&
-        isValidOptionalListOrMap(data, 'records', 200, 60) &&
-        isValidOptionalListOrMap(data, 'entries', 200, 60) &&
-        isValidOptionalListOrMap(data, 'items', 200, 60) &&
-        isValidOptionalListOrMap(data, 'cashflows', 200, 60) &&
-        isValidOptionalListOrMap(data, 'accounts', 100, 60) &&
-        isValidOptionalListOrMap(data, 'allocations', 100, 60) &&
-        isValidOptionalListOrMap(data, 'assets', 100, 60) &&
-        isValidOptionalListOrMap(data, 'liabilities', 100, 60) &&
-        isValidOptionalList(data, 'tags', 20);
-    }
-
-    // 驗證 finance 子集合文件
+    // 驗證 finance 子集合文件（users/{uid}/finance/latest）
     function isValidFinanceDoc(data) {
-      return isValidFinancePositiveNumbers(data) &&
-        isValidFinanceSignedNumbers(data) &&
-        isValidFinanceStringsAndContainers(data) &&
-        isValidOptionalVersion(data) &&
-        isValidOptionalTimestampLike(data, 'createdAt') &&
-        isValidOptionalTimestampLike(data, 'updatedAt');
+      return data.keys().hasOnly([
+          'updatedAt', 'sourceSpreadsheetId', 'marketIndex',
+          'cashflow', 'holdings', 'loans', 'collateralAndMargin',
+          'grandmaPassive', 'summary'
+        ]) &&
+        data.keys().hasAll([
+          'updatedAt', 'cashflow', 'holdings', 'loans',
+          'collateralAndMargin', 'grandmaPassive', 'summary'
+        ]) &&
+        (data.updatedAt is timestamp ||
+         (data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40)) &&
+        isValidOptionalString(data, 'sourceSpreadsheetId', 0, 128) &&
+        (!('marketIndex' in data) || data.marketIndex is number) &&
+        isValidListSize(data.holdings, 100) &&
+        isValidMapSize(data.cashflow, 20) &&
+        isValidMapSize(data.loans, 20) &&
+        isValidMapSize(data.collateralAndMargin, 20) &&
+        isValidMapSize(data.grandmaPassive, 20) &&
+        isValidMapSize(data.summary, 20);
     }
 
-    // 驗證 reviews 復盤紀錄文件
+    // 驗證 reviews 單筆復盤文件
     function isValidReviewDoc(data) {
-      return (!('id' in data) ||
+      return data.keys().hasOnly([
+          'id', 'mode', 'date', 'indexClose', 'scenario',
+          'plan', 'checkedCount', 'totalCount', 'note', 'updatedAt'
+        ]) &&
+        data.keys().size() > 0 &&
+        (!('id' in data) ||
          (data.id is int && data.id >= 0) ||
          (data.id is string && data.id.size() > 0 && data.id.size() <= 128)) &&
         isValidOptionalString(data, 'mode', 1, 64) &&
@@ -328,13 +167,15 @@ service cloud.firestore {
         isValidOptionalString(data, 'indexClose', 0, 64) &&
         isValidOptionalString(data, 'scenario', 0, 128) &&
         isValidOptionalString(data, 'plan', 0, 2000) &&
-        isValidOptionalInt(data, 'checkedCount', 0, 100) &&
-        isValidOptionalInt(data, 'totalCount', 0, 100) &&
+        (!('checkedCount' in data) ||
+         (data.checkedCount is int && data.checkedCount >= 0 && data.checkedCount <= 100)) &&
+        (!('totalCount' in data) ||
+         (data.totalCount is int && data.totalCount >= 0 && data.totalCount <= 100)) &&
         isValidOptionalString(data, 'note', 0, 5000) &&
-        isValidOptionalList(data, 'items', 100) &&
-        isValidOptionalList(data, 'checkedItems', 100) &&
-        isValidOptionalTimestampLike(data, 'createdAt') &&
-        isValidOptionalTimestampLike(data, 'updatedAt');
+        (!('updatedAt' in data) ||
+         data.updatedAt == null ||
+         data.updatedAt is timestamp ||
+         (data.updatedAt is string && data.updatedAt.size() <= 40));
     }
 
     // 依子集合名稱分派對應領域驗證器
@@ -348,7 +189,7 @@ service cloud.firestore {
     // 集合存取規則 (Collection Rules)
     // ===============================================================
 
-    // 僅允許通過信箱白名單驗證之擁有者存取自己名下的 playbook、finance 與 reviews 子集合
+    // 僅允許單一已驗證擁有者存取自己名下的 playbook、finance 與 reviews 子集合
     match /users/{uid}/{col}/{docId} {
       allow get: if isOwner(uid) &&
         isAllowedCollection(col) &&
