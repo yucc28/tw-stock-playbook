@@ -743,6 +743,78 @@ input[type="range"] {
   opacity: 1;
 }
 
+/* 每日 06:00 盤前早報摘要卡片 */
+.brief-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  box-shadow: var(--card-sh);
+}
+
+.brief-keyline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  background: var(--accent-bg);
+  border: 1px solid rgba(94, 154, 214, 0.3);
+  border-radius: var(--r-md);
+  margin: 12px 0;
+}
+
+.brief-keyline strong {
+  font-size: 1.45rem;
+  color: var(--accent);
+}
+
+.level-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.level-chip {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  background: var(--sunk);
+  border: 1px solid var(--line);
+}
+
+.us-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.us-chip {
+  background: var(--sunk);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+}
+
+@media (max-width: 1024px) {
+  .us-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .us-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1024px) {
   .grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -476,15 +476,65 @@
     const root = document.getElementById("panel-overview");
     root.innerHTML = "";
     const rep = data.baselineReport;
+    const brief = window.TW_DAILY_BRIEF || null;
     const allLessons = data.curriculum.flatMap((c) => c.lessons);
     const doneCount = allLessons.filter((l) => playbookState.lessonStatus[l.id] === "done").length;
 
     root.appendChild(
       el("div", { className: "hero-head" }, [
         el("h1", { textContent: "台股四維度實戰終端 · 今日作戰台" }),
-        el("p", { textContent: rep.dateLabel + " ｜ " + rep.headline })
+        el("p", { textContent: brief ? ("06:00 盤前早報更新：" + brief.generatedAt + " ｜ " + brief.headline) : (rep.dateLabel + " ｜ " + rep.headline) })
       ])
     );
+
+    if (brief) {
+      const macd = brief.twii?.macd || {};
+      const tx = brief.taifexNight;
+      root.appendChild(
+        el("div", { className: "brief-card" }, [
+          el("div", { className: "signal-head" }, [
+            el("h2", { style: "margin:0;", textContent: "今日 06:00 台指期與美股盤前早報" }),
+            el("span", { className: "tag tone-blue num", textContent: brief.tradeDate + " · " + brief.anchorLabel })
+          ]),
+          el("div", { className: "brief-keyline" }, [
+            el("span", { style: "font-weight:700;", textContent: "多空關鍵線" }),
+            el("strong", { className: "num", textContent: Number(brief.keyLine).toLocaleString("zh-TW") }),
+            el("span", { className: "muted-text", textContent: brief.keyLineNote }),
+            el("span", { className: "tag tone-red num", textContent: "往上第一關滿足點 " + Number(brief.firstTargetUp).toLocaleString("zh-TW") })
+          ]),
+          el("div", { className: "grid-2", style: "margin-bottom:10px;" }, [
+            el("div", null, [
+              el("strong", { className: "text-bear", textContent: "支撐點位列（由低到高）" }),
+              el("div", { className: "level-row" },
+                (brief.supports || []).map((v) => el("span", { className: "level-chip text-bear", textContent: Number(v).toLocaleString("zh-TW") }))
+              )
+            ]),
+            el("div", null, [
+              el("strong", { className: "text-bull", textContent: "壓力點位列（由近到遠）" }),
+              el("div", { className: "level-row" },
+                (brief.pressures || []).map((v) => el("span", { className: "level-chip text-bull", textContent: Number(v).toLocaleString("zh-TW") }))
+              )
+            ])
+          ]),
+          el("div", { className: "muted-text num", style: "margin-top:8px;" }, [
+            tx
+              ? `台指期夜盤收 ${Math.round(tx.close).toLocaleString("zh-TW")}（${tx.diff >= 0 ? "+" : ""}${tx.diff} / ${tx.diffRate >= 0 ? "+" : ""}${tx.diffRate}% · 高 ${Math.round(tx.high).toLocaleString("zh-TW")} / 低 ${Math.round(tx.low).toLocaleString("zh-TW")}）`
+              : `加權收盤 ${Number(brief.twii.price).toLocaleString("zh-TW")}`,
+            ` ｜ RSI(14)：${brief.twii.rsi14}（${brief.twii.rsiNote}）`,
+            ` ｜ MACD：DIF ${macd.dif} / DEA ${macd.dea}（${macd.status}）`
+          ]),
+          el("div", { className: "us-strip" },
+            (brief.usMarkets || []).map((m) =>
+              el("div", { className: "us-chip" }, [
+                el("div", { className: "muted-text", style: "font-size:11.5px;", textContent: m.label }),
+                el("div", { className: "num", style: "font-weight:700; font-size:13.5px;", textContent: Number(m.price).toLocaleString("zh-TW") }),
+                el("div", { className: "num " + (m.changePct >= 0 ? "text-bull" : "text-bear"), style: "font-size:12px;", textContent: (m.changePct >= 0 ? "+" : "") + m.changePct + "%" })
+              ])
+            )
+          )
+        ])
+      );
+    }
 
     const hasFin = Boolean(financeData && financeData.summary);
     const kpiGrid = el("div", { className: "grid-4" }, [
@@ -540,6 +590,37 @@
       ])
     ]);
     root.appendChild(actionGrid);
+
+    if (data.systemCharter) {
+      const ch = data.systemCharter;
+      root.appendChild(
+        el("div", { className: "card" }, [
+          el("div", { className: "signal-head" }, [
+            el("h2", { style: "margin:0;", textContent: ch.title }),
+            el("button", {
+              className: "btn ghost sm",
+              type: "button",
+              textContent: "閱讀波浪 / 斐波 / MACD / RSI 教材",
+              onClick: () => {
+                showLessonModalId = "2-3";
+                renderCurriculum();
+                switchTab("curriculum");
+              }
+            })
+          ]),
+          el("div", { className: "grid-2", style: "margin-bottom:0;" }, [
+            el("div", null, [
+              el("h3", { textContent: "核心倉位憲章（0050／正二，週線為主）" }),
+              el("ul", { style: "margin:6px 0 0; padding-left:18px;" }, ch.coreRules.map((r) => el("li", { className: "muted-text", textContent: r })))
+            ]),
+            el("div", null, [
+              el("h3", { textContent: "衛星小部位憲章（早報關鍵線＋60分K）" }),
+              el("ul", { style: "margin:6px 0 0; padding-left:18px;" }, ch.satelliteRules.map((r) => el("li", { className: "muted-text", textContent: r })))
+            ])
+          ])
+        ])
+      );
+    }
   }
 
   /* 頁籤 2：資產與風控 */
@@ -967,16 +1048,17 @@
       ])
     );
 
-    if (showLessonModalId === "1-1") {
-      const les = data.lesson01;
+    const activeLesson = showLessonModalId && data.lessonsMap ? data.lessonsMap[showLessonModalId] : null;
+    if (activeLesson) {
+      const les = activeLesson;
       const answerBox = el("textarea", {
         rows: "6",
-        placeholder: "在這裡寫下第一章第一堂實戰題作答..."
+        placeholder: "在這裡寫下本堂課實戰題作答..."
       });
       answerBox.value = playbookState.exerciseAnswers[les.id] || "";
       answerBox.addEventListener("change", (e) => {
         playbookState.exerciseAnswers[les.id] = e.target.value;
-        savePlaybook("已儲存第一堂作答");
+        savePlaybook("已儲存 " + les.id + " 作答");
       });
 
       const rubricDiv = el("div", {
@@ -987,23 +1069,34 @@
         el("ol", { style: "margin:8px 0 0; padding-left:20px;" }, les.exercise.rubric.map((r) => el("li", { textContent: r })))
       ]);
 
+      const lessonKeys = Object.keys(data.lessonsMap || {});
       root.appendChild(
         el("div", { className: "card", id: "lesson-reader-box" }, [
-          el("div", { className: "signal-head" }, [
+          el("div", { className: "signal-head", style: "flex-wrap:wrap;" }, [
             el("h2", { style: "margin:0;", textContent: les.title }),
-            el("button", {
-              className: "btn ghost sm",
-              type: "button",
-              textContent: "收合教材",
-              onClick: () => { showLessonModalId = null; renderCurriculum(); }
-            })
+            el("div", { className: "lesson-actions" }, [
+              ...lessonKeys.map((k) =>
+                el("button", {
+                  className: "btn sm " + (k === les.id ? "" : "ghost"),
+                  type: "button",
+                  textContent: k,
+                  onClick: () => { showLessonModalId = k; showRubric = false; renderCurriculum(); }
+                })
+              ),
+              el("button", {
+                className: "btn ghost sm",
+                type: "button",
+                textContent: "收合教材",
+                onClick: () => { showLessonModalId = null; renderCurriculum(); }
+              })
+            ])
           ]),
-          el("div", { className: "quote-box", textContent: "核心定價公式：" + les.coreQuote }),
+          el("div", { className: "quote-box", textContent: "核心破題：" + les.coreQuote }),
           ...les.sections.flatMap((sec) => [
             el("h3", { style: "margin:14px 0 6px;", textContent: sec.heading }),
             el("ul", { style: "margin:0; padding-left:20px;" }, sec.bullets.map((b) => el("li", { textContent: b })))
           ]),
-          el("h3", { style: "margin:18px 0 6px;", textContent: "實戰演練題（結合 2026/12/02 真實數據）" }),
+          el("h3", { style: "margin:18px 0 6px;", textContent: "實戰演練題" }),
           el("p", { style: "white-space:pre-line;", textContent: les.exercise.prompt }),
           answerBox,
           el("div", { className: "lesson-actions", style: "margin-top:10px;" }, [
@@ -1013,7 +1106,7 @@
               textContent: "儲存作答",
               onClick: () => {
                 playbookState.exerciseAnswers[les.id] = answerBox.value;
-                savePlaybook("已儲存第一堂實戰作答");
+                savePlaybook("已儲存 " + les.id + " 實戰作答");
               }
             }),
             el("button", {
