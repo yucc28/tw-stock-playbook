@@ -2,12 +2,17 @@
   const OWNER_EMAIL = "cty0906873007@gmail.com";
   const STORAGE_PLAYBOOK_KEY = "tw_stock_playbook_state_v2";
   const STORAGE_FINANCE_KEY = "tw_stock_playbook_finance_local_v1";
+  const STORAGE_SHEET_ID_KEY = "tw_stock_playbook_sheet_id_v1";
+  const SESSION_SHEETS_TOKEN_KEY = "tw_playbook_gsheets_token";
+  const SESSION_SHEETS_EXP_KEY = "tw_playbook_gsheets_exp";
+  const SHEETS_RANGE = "工作表1!A1:P55";
   const THEME_KEY = "twplaybook_theme";
   const data = window.PLAYBOOK_DATA;
 
   let fbAuth = null;
   let fbDb = null;
   let currentUser = null;
+  let isSyncingSheet = false;
   let checklistMode = "weeklyCore";
   let showRubric = false;
   let showLessonModalId = "1-1";
@@ -258,26 +263,157 @@
           id: "btn-login",
           type: "button",
           textContent: "Google 登入",
-          onClick: signInWithGoogle
+          onClick: () => signInWithGoogle(false)
         })
       );
     }
   }
 
-  function signInWithGoogle() {
+  function saveSheetsToken(token) {
+    if (!token) return;
+    try {
+      sessionStorage.setItem(SESSION_SHEETS_TOKEN_KEY, token);
+      sessionStorage.setItem(SESSION_SHEETS_EXP_KEY, String(Date.now() + 50 * 60 * 1000));
+    } catch (e) {}
+  }
+
+  function clearSheetsToken() {
+    try {
+      sessionStorage.removeItem(SESSION_SHEETS_TOKEN_KEY);
+      sessionStorage.removeItem(SESSION_SHEETS_EXP_KEY);
+    } catch (e) {}
+  }
+
+  function getValidSheetsToken() {
+    try {
+      const token = sessionStorage.getItem(SESSION_SHEETS_TOKEN_KEY);
+      const exp = Number(sessionStorage.getItem(SESSION_SHEETS_EXP_KEY) || 0);
+      if (token && Date.now() < exp) return token;
+    } catch (e) {}
+    return "";
+  }
+
+  function getSavedSpreadsheetId() {
+    if (financeData?.sourceSpreadsheetId) return financeData.sourceSpreadsheetId;
+    try {
+      return localStorage.getItem(STORAGE_SHEET_ID_KEY) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function setSavedSpreadsheetId(rawInput) {
+    const parser = window.TWPlaybookSheetParser;
+    const id = parser ? parser.extractSpreadsheetId(rawInput) : String(rawInput || "").trim();
+    if (!id) return "";
+    try {
+      localStorage.setItem(STORAGE_SHEET_ID_KEY, id);
+    } catch (e) {}
+    return id;
+  }
+
+  function buildGoogleProvider(forceConsent) {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.addScope("https://www.googleapis.com/auth/spreadsheets.readonly");
+    provider.setCustomParameters(forceConsent ? { prompt: "consent select_account" } : { prompt: "select_account" });
+    return provider;
+  }
+
+  async function signInWithGoogle(forceConsent) {
     if (!fbAuth) {
       showToast("Firebase SDK 未載入或處於離線狀態");
-      return;
+      return null;
     }
     if (location.protocol === "file:") {
-      showToast("file:// 本地開啟不支援 Google OAuth 彈窗，請部署至 GitHub Pages 或使用本機 HTTP 伺服器測試");
-      return;
+      showToast("file:// 本地開啟不支援 Google OAuth 彈窗，請使用線上網址");
+      return null;
     }
-    const provider = new firebase.auth.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
-    fbAuth.signInWithPopup(provider).catch((err) => {
+    try {
+      const res = await fbAuth.signInWithPopup(buildGoogleProvider(forceConsent));
+      if (res.user && res.user.email !== OWNER_EMAIL) {
+        await fbAuth.signOut();
+        clearSheetsToken();
+        showToast("僅限擁有者帳號登入：" + OWNER_EMAIL);
+        return null;
+      }
+      const token = res.credential?.accessToken || "";
+      if (token) saveSheetsToken(token);
+      return token;
+    } catch (err) {
       showToast("登入未完成：" + (err.message || err.code));
-    });
+      return null;
+    }
+  }
+
+  async function syncFromGoogleSheets(options) {
+    const opts = options || {};
+    const interactive = opts.interactive !== false;
+    const parser = window.TWPlaybookSheetParser;
+    if (!parser) {
+      showToast("試算表解析模組尚未載入");
+      return false;
+    }
+
+    const sheetId = opts.spreadsheetId || getSavedSpreadsheetId();
+    if (!sheetId) {
+      if (interactive) showToast("請先貼上你的 Google 試算表網址或 ID");
+      return false;
+    }
+
+    let token = getValidSheetsToken();
+    if (!token) {
+      if (!interactive) return false;
+      token = await signInWithGoogle(false);
+      if (!token) return false;
+    }
+
+    isSyncingSheet = true;
+    setSyncLabel("擷取試算表中");
+    renderAssets();
+
+    try {
+      const apiUrl =
+        "https://sheets.googleapis.com/v4/spreadsheets/" +
+        encodeURIComponent(sheetId) +
+        "/values/" +
+        encodeURIComponent(SHEETS_RANGE);
+
+      let resp = await fetch(apiUrl, {
+        headers: { Authorization: "Bearer " + token }
+      });
+
+      if ((resp.status === 401 || resp.status === 403) && interactive) {
+        clearSheetsToken();
+        const freshToken = await signInWithGoogle(true);
+        if (!freshToken) {
+          isSyncingSheet = false;
+          renderAssets();
+          return false;
+        }
+        resp = await fetch(apiUrl, {
+          headers: { Authorization: "Bearer " + freshToken }
+        });
+      }
+
+      if (!resp.ok) {
+        const errBody = await resp.text();
+        throw new Error("Sheets API " + resp.status + "：" + errBody.slice(0, 120));
+      }
+
+      const json = await resp.json();
+      const parsed = parser.parseSheetValues(json.values || [], sheetId);
+      setSavedSpreadsheetId(sheetId);
+      saveFinance(parsed, "已自動擷取最新 Google 試算表");
+      isSyncingSheet = false;
+      renderAll();
+      return true;
+    } catch (err) {
+      isSyncingSheet = false;
+      setSyncLabel(currentUser ? "雲端已連線（試算表同步失敗）" : "未登入");
+      if (interactive) showToast("試算表擷取失敗：" + err.message);
+      renderAssets();
+      return false;
+    }
   }
 
   function initFirebase() {
@@ -293,6 +429,7 @@
       fbAuth.onAuthStateChanged(async (user) => {
         if (user && user.email !== OWNER_EMAIL) {
           await fbAuth.signOut();
+          clearSheetsToken();
           currentUser = null;
           showToast("僅限擁有者帳號登入：" + OWNER_EMAIL);
           renderAll();
@@ -314,12 +451,17 @@
             if (finSnap.exists) {
               financeData = recomputeFinanceMetrics(finSnap.data());
               localStorage.setItem(STORAGE_FINANCE_KEY, JSON.stringify(financeData));
+              if (financeData.sourceSpreadsheetId) setSavedSpreadsheetId(financeData.sourceSpreadsheetId);
             }
             setSyncLabel("雲端已同步");
+            if (getValidSheetsToken() && getSavedSpreadsheetId()) {
+              syncFromGoogleSheets({ interactive: false });
+            }
           } catch (err) {
             setSyncLabel("已登入（Firestore 待啟用）");
           }
         } else {
+          clearSheetsToken();
           setSyncLabel(location.protocol === "file:" ? "本機模式" : "未登入");
         }
         renderAll();
@@ -379,7 +521,8 @@
           ])
         ),
         el("div", { className: "lesson-actions", style: "margin-top:12px;" }, [
-          el("button", { className: "btn", type: "button", textContent: "前往資產與維持率壓測", onClick: () => switchTab("assets") }),
+          el("button", { className: "btn", type: "button", textContent: isSyncingSheet ? "同步中..." : "一鍵同步 Google 試算表", disabled: isSyncingSheet ? "" : null, onClick: () => syncFromGoogleSheets({ interactive: true }) }),
+          el("button", { className: "btn ghost", type: "button", textContent: "前往資產與維持率壓測", onClick: () => switchTab("assets") }),
           el("button", { className: "btn ghost", type: "button", textContent: "填寫今日盤後檢核", onClick: () => switchTab("checklist") })
         ])
       ]),
@@ -429,17 +572,36 @@
       onChange: (e) => handleSeedFileImport(e.target.files?.[0])
     });
 
+    const savedId = getSavedSpreadsheetId();
+    const sheetUrlInput = el("input", {
+      type: "text",
+      value: savedId,
+      placeholder: "貼上 Google 試算表網址或 ID（僅存於你的雲端空間）",
+      style: "min-width:280px; flex:1;"
+    });
+
     if (!financeData) {
       const lock = el("div", { className: "lock-box" }, [
-        el("span", { className: "tag tone-blue", textContent: "隱私隔離保護" }),
+        el("span", { className: "tag tone-blue", textContent: "隱私隔離與自動擷取" }),
         el("h2", { style: "margin-top:12px;", textContent: "個人資產與質押維持率資料已鎖定" }),
         el("p", {
           className: "muted-text",
-          textContent: "為確保 GitHub 公開頁面完全不包含任何個人薪資、借款與持倉數字，資產資料僅透過 Google 登入後自 Firestore 讀取，或由你於本機手動匯入由 sync_assets.py 產生的 local_assets_seed.json。"
+          textContent: "為確保 GitHub 公開頁面完全不包含個人財務數字，登入 Google 後可直接從你的試算表自動擷取，或自 Firestore 讀取雲端紀錄。"
         }),
+        el("div", { style: "margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;" }, [sheetUrlInput]),
         el("div", { className: "lock-actions" }, [
-          el("button", { className: "btn", type: "button", textContent: "Google 登入解鎖雲端資產", onClick: signInWithGoogle }),
-          el("label", { className: "btn ghost" }, ["匯入本機 local_assets_seed.json", fileInput])
+          el("button", {
+            className: "btn",
+            type: "button",
+            textContent: isSyncingSheet ? "同步中..." : "登入並直接擷取 Google 試算表",
+            disabled: isSyncingSheet ? "" : null,
+            onClick: () => {
+              const id = setSavedSpreadsheetId(sheetUrlInput.value);
+              if (id) syncFromGoogleSheets({ interactive: true, spreadsheetId: id });
+              else signInWithGoogle(false);
+            }
+          }),
+          el("label", { className: "btn ghost" }, ["備援：匯入本機 JSON", fileInput])
         ])
       ]);
       root.appendChild(lock);
@@ -454,13 +616,23 @@
     // 頂部同步工具列
     root.appendChild(
       el("div", { className: "hero-head" }, [
-        el("div", { className: "signal-head" }, [
+        el("div", { className: "signal-head", style: "flex-wrap:wrap;" }, [
           el("div", null, [
             el("h1", { textContent: "個人資產與質押維持率風控台" }),
             el("p", { textContent: "資料更新：" + (fin.updatedAt || "未標註") + " ｜ 家人擔保品已獨立分區，僅計維持率不計入個人淨資產" })
           ]),
           el("div", { className: "lesson-actions" }, [
-            el("label", { className: "btn ghost sm" }, ["更新匯入 JSON", fileInput]),
+            el("button", {
+              className: "btn sm",
+              type: "button",
+              textContent: isSyncingSheet ? "同步擷取中..." : "一鍵同步 Google 試算表",
+              disabled: isSyncingSheet ? "" : null,
+              onClick: () => {
+                const id = setSavedSpreadsheetId(sheetUrlInput.value) || savedId;
+                syncFromGoogleSheets({ interactive: true, spreadsheetId: id });
+              }
+            }),
+            el("label", { className: "btn ghost sm" }, ["備援匯入 JSON", fileInput]),
             el("button", {
               className: "btn danger sm",
               type: "button",
@@ -473,6 +645,23 @@
               }
             })
           ])
+        ]),
+        el("div", { style: "margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;" }, [
+          el("span", { className: "muted-text", textContent: "試算表來源：" }),
+          sheetUrlInput,
+          el("button", {
+            className: "btn ghost sm",
+            type: "button",
+            textContent: "儲存來源並同步",
+            onClick: () => {
+              const id = setSavedSpreadsheetId(sheetUrlInput.value);
+              if (!id) {
+                showToast("無法識別試算表網址或 ID");
+                return;
+              }
+              syncFromGoogleSheets({ interactive: true, spreadsheetId: id });
+            }
+          })
         ])
       ])
     );
