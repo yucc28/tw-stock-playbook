@@ -1,0 +1,7 @@
+local_assets_seed.json
+.firebase/
+__pycache__/
+*.pyc
+*.bak
+.taste-skill/
+shots/
