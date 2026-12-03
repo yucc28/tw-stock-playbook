@@ -3,6 +3,7 @@ import email.utils
 import json
 import os
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -521,33 +522,46 @@ def try_gemini_summary(brief_core: dict, news: list[dict], events: list[dict]) -
         },
     }).encode("utf-8")
 
-    url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key)}"
-    )
-    try:
-        res = fetch_json(url, data=body, headers={"Content-Type": "application/json"}, timeout=20)
-        text = res["candidates"][0]["content"]["parts"][0]["text"]
-        parsed = json.loads(text)
-        catalysts = parsed.get("catalysts", [])
-        core_rem = parsed.get("coreReminder", "")
-        sat_rem = parsed.get("satelliteReminder", "")
-        if (
-            not isinstance(catalysts, list)
-            or len(catalysts) != 3
-            or not all(isinstance(c, str) and c.strip() for c in catalysts)
-            or not isinstance(core_rem, str) or not core_rem.strip()
-            or not isinstance(sat_rem, str) or not sat_rem.strip()
-        ):
-            return None
-        return {
-            "mode": "gemini",
-            "catalysts": [strip_dashes(c) for c in catalysts],
-            "coreReminder": strip_dashes(core_rem),
-            "satelliteReminder": strip_dashes(sat_rem),
-        }
-    except Exception:
-        return None
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+    }
+    for model in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        try:
+            res = fetch_json(url, data=body, headers=headers, timeout=25)
+            text = res["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = json.loads(text)
+            catalysts = parsed.get("catalysts", [])
+            core_rem = parsed.get("coreReminder", "")
+            sat_rem = parsed.get("satelliteReminder", "")
+            if (
+                not isinstance(catalysts, list)
+                or len(catalysts) != 3
+                or not all(isinstance(c, str) and c.strip() for c in catalysts)
+                or not isinstance(core_rem, str) or not core_rem.strip()
+                or not isinstance(sat_rem, str) or not sat_rem.strip()
+            ):
+                print(f"Gemini {model} invalid JSON schema, fallback")
+                continue
+            print(f"Gemini summary succeeded via {model}")
+            return {
+                "mode": "gemini",
+                "catalysts": [strip_dashes(c) for c in catalysts],
+                "coreReminder": strip_dashes(core_rem),
+                "satelliteReminder": strip_dashes(sat_rem),
+            }
+        except urllib.error.HTTPError as err:
+            try:
+                err_body = err.read().decode("utf-8", errors="replace")[:240]
+            except Exception:
+                err_body = ""
+            err_body = err_body.replace(api_key, "[REDACTED]")
+            print(f"Gemini {model} HTTPError {err.code}: {err_body}")
+        except Exception as err:
+            msg = str(err).replace(api_key, "[REDACTED]")[:240]
+            print(f"Gemini {model} error: {type(err).__name__}: {msg}")
+    return None
 
 
 def build_brief() -> dict:
