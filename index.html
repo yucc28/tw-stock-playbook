@@ -14,7 +14,7 @@
       if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="./styles.css?v=20261203-5">
+  <link rel="stylesheet" href="./styles.css?v=20261203-6">
 </head>
 <body>
   <a class="skip-link" href="#main-content">跳至主內容</a>
@@ -69,15 +69,30 @@
     <section id="panel-checklist" class="panel"></section>
   </main>
 
+  <footer class="site-footer">
+    <div class="wrap footer-in">
+      <div>
+        <strong class="footer-brand">台股四維度實戰終端</strong>
+        <span class="footer-sep">｜</span>
+        <span>每日 06:00 GitHub Actions 自動抓取 TAIFEX 夜盤、Yahoo Finance 與 Google News 財經 RSS</span>
+      </div>
+      <div class="footer-meta">
+        <span>雙軌分析：Gemini AI 結構化摘要（自動降級規則引擎）</span>
+        <span class="footer-sep">·</span>
+        <span>個人雲端同步：Firebase Auth ＆ Firestore ＆ Google Sheets</span>
+      </div>
+    </div>
+  </footer>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="./firebase-config.js?v=20261203-5"></script>
-  <script src="./sheet-parser.js?v=20261203-5"></script>
-  <script src="./daily-brief.js?v=20261203-5"></script>
-  <script src="./content.js?v=20261203-5"></script>
-  <script src="./app.js?v=20261203-5"></script>
+  <script src="./firebase-config.js?v=20261203-6"></script>
+  <script src="./sheet-parser.js?v=20261203-6"></script>
+  <script src="./daily-brief.js?v=20261203-6"></script>
+  <script src="./content.js?v=20261203-6"></script>
+  <script src="./app.js?v=20261203-6"></script>
 </body>
 </html>
