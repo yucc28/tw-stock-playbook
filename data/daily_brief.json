@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-03 17:19:04 TST",
+  "generatedAt": "2026-12-03 17:20:42 TST",
   "tradeDate": "2026-12-03",
-  "headline": "台指期夜盤收 41,725（-297 / -0.71%） ｜ 費半 -2.59%",
+  "headline": "台指期夜盤收 41,698（-324 / -0.77%） ｜ 費半 -2.59%",
   "anchorLabel": "臺指期126夜盤",
-  "anchorClose": 41725.0,
-  "keyLine": 41809,
+  "anchorClose": 41698.0,
+  "keyLine": 41799,
   "keyLineNote": "站上看多、跌破看空，今日先看這條線守不守得住",
   "supports": [
     35442,
@@ -13,14 +13,14 @@
     40522,
     40992,
     41053,
-    41238,
-    41456,
-    41591
+    41215,
+    41443,
+    41571
   ],
   "pressures": [
-    41944,
-    42162,
-    42297,
+    41927,
+    42155,
+    42283,
     42706,
     44420,
     44525,
@@ -29,21 +29,21 @@
     50138,
     53920
   ],
-  "firstTargetUp": 42162,
-  "firstTargetDown": 41456,
+  "firstTargetUp": 42155,
+  "firstTargetDown": 41443,
   "taifexNight": {
     "symbolId": "TXFL6-M",
     "name": "臺指期126",
     "open": 41990.0,
     "high": 42028.0,
-    "low": 41675.0,
-    "close": 41725.0,
+    "low": 41672.0,
+    "close": 41698.0,
     "ref": 42022.0,
-    "diff": -297.0,
-    "diffRate": -0.71,
-    "volume": 6516,
+    "diff": -324.0,
+    "diffRate": -0.77,
+    "volume": 6675,
     "date": "20261203",
-    "time": "171904"
+    "time": "172039"
   },
   "taifexDay": {
     "symbolId": "TXF-S",
@@ -112,9 +112,9 @@
     {
       "symbol": "TWD=X",
       "label": "美元兌台幣",
-      "price": 32.96,
-      "change": 0.06,
-      "changePct": 0.19,
+      "price": 32.95,
+      "change": 0.05,
+      "changePct": 0.15,
       "date": "2026-12-03"
     }
   ],
@@ -159,12 +159,12 @@
   "summary": {
     "mode": "rule",
     "catalysts": [
-      "隔夜半導體與夜盤：費半 -2.59%、台積電 ADR -2.04%，台指期夜盤收 41,725（-0.71%），開盤預計位於關鍵線下方震盪觀察。",
+      "隔夜半導體與夜盤：費半 -2.59%、台積電 ADR -2.04%，台指期夜盤收 41,698（-0.77%），開盤預計位於關鍵線下方震盪觀察。",
       "波段與動能結構：大盤站上月線、挑戰季線反壓，RSI(14) 為 51.39（多頭強勢區 (50 至 70)），MACD 呈現零軸下反彈黃金交叉。",
       "事件與新聞催化：最近焦點為 D-1（12/04）美國 11 月非農就業報告；隔夜焦點新聞追蹤【Yahoo新聞】美股漲跌互見 輝達帶動AI類股下滑、台積電ADR跌2.04%。"
     ],
     "coreReminder": "核心倉（0050／00685L）：因 D-1 將面臨「美國 11 月非農就業報告」，維持既定週線部位與整戶維持率緩衝，不在數據公布前追高加槓桿。",
-    "satelliteReminder": "衛星倉（短線）：早盤緊盯關鍵線 41,809，站穩往第一關滿足點 42,162 推演；跌破且無力站回則看支撐 41,591 嚴守停損。"
+    "satelliteReminder": "衛星倉（短線）：早盤緊盯關鍵線 41,799，站穩往第一關滿足點 42,155 推演；跌破且無力站回則看支撐 41,571 嚴守停損。"
   },
   "news": [
     {
@@ -182,6 +182,13 @@
       "link": "https://news.google.com/rss/articles/CBMiekFVX3lxTE9LdmJNaU5wUFZrd3FvcWRzcGNtN2FSVGVoMkxXZzU2NXdfa1NJcGJ0a2tzaktsTzdtc0N1M3RxdFhPTl9KRDFQS1poZkZmbWVPOXUxMTVNVEhQMExKaVN5d1VkeVRtbVZOWk1VY3drclB6X1JVMFpwS1BB?oc=5"
     },
     {
+      "tag": "總經／聯準會",
+      "title": "《美債》小非農優於預期 10年債殖利率站穩5%",
+      "source": "CMoney",
+      "publishedAt": "12/03 07:47",
+      "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE94TlFKdVhBaVNTN1duc0d5SUhrLWNjYTdPOTVzY2NKSHBSU3J5UHJEcWdrU1IxYUlnaVRhM3VoZUpLbmo2NGhoeVZsQUoweFJLOW9zc3JuMzQ?oc=5"
+    },
+    {
       "tag": "台指期／台股",
       "title": "美股開盤費半重挫逾2％！輝達跌3.64% 台指期夜盤紅翻黑",
       "source": "Yahoo新聞",
@@ -194,13 +201,6 @@
       "source": "中時新聞網",
       "publishedAt": "12/02 22:45",
       "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE5La1RJSllIODJCU2g2NjhacmI4cHJtMXJzNWZQTm5Zb0NGRWRNLW5sX25ud1lXUnpMWjVfdnZsS1dKZWdQX0tmcTJJVEhfM2hHR0lLZ1F2ZWUzaHV2RHpSOTZyUDFwblRvRndnZ1Fn?oc=5"
-    },
-    {
-      "tag": "台指期／台股",
-      "title": "台指期夜盤上漲法人：輝達晶片轉運中國發展受矚| 證券",
-      "source": "中央社 CNA",
-      "publishedAt": "12/03 07:49",
-      "link": "https://news.google.com/rss/articles/CBMiXkFVX3lxTFBZZ09Qekw3cjRwSE9uaGZjellOYmlRS2R6UzItc1ZIOHQ3NG4ybUxCcmQ1ME9XOUx3ejlhZVdIVlhtRm5YUGc5Vk5EWGN1NjhLS25SU2UxckVyTzRwUlE?oc=5"
     }
   ]
 }
