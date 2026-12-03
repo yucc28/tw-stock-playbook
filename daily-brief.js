@@ -1,10 +1,10 @@
 window.TW_DAILY_BRIEF = {
-  "generatedAt": "2026-12-03 17:24:32 TST",
+  "generatedAt": "2026-12-03 17:27:04 TST",
   "tradeDate": "2026-12-03",
-  "headline": "台指期夜盤收 41,638（-384 / -0.91%） ｜ 費半 -2.59%",
+  "headline": "台指期夜盤收 41,647（-375 / -0.89%） ｜ 費半 -2.59%",
   "anchorLabel": "臺指期126夜盤",
-  "anchorClose": 41638.0,
-  "keyLine": 41766,
+  "anchorClose": 41647.0,
+  "keyLine": 41757,
   "keyLineNote": "站上看多、跌破看空，今日先看這條線守不守得住",
   "supports": [
     35442,
@@ -13,14 +13,13 @@ window.TW_DAILY_BRIEF = {
     40522,
     40992,
     41053,
-    41110,
-    41371,
-    41505
+    41326,
+    41487
   ],
   "pressures": [
-    41900,
-    42161,
-    42295,
+    41918,
+    42188,
+    42349,
     42706,
     44420,
     44525,
@@ -29,21 +28,21 @@ window.TW_DAILY_BRIEF = {
     50138,
     53920
   ],
-  "firstTargetUp": 42161,
-  "firstTargetDown": 41371,
+  "firstTargetUp": 42188,
+  "firstTargetDown": 41326,
   "taifexNight": {
     "symbolId": "TXFL6-M",
     "name": "臺指期126",
     "open": 41990.0,
     "high": 42028.0,
-    "low": 41633.0,
-    "close": 41638.0,
+    "low": 41597.0,
+    "close": 41647.0,
     "ref": 42022.0,
-    "diff": -384.0,
-    "diffRate": -0.91,
-    "volume": 6963,
+    "diff": -375.0,
+    "diffRate": -0.89,
+    "volume": 7240,
     "date": "20261203",
-    "time": "172431"
+    "time": "172702"
   },
   "taifexDay": {
     "symbolId": "TXF-S",
@@ -114,7 +113,7 @@ window.TW_DAILY_BRIEF = {
       "label": "美元兌台幣",
       "price": 32.96,
       "change": 0.06,
-      "changePct": 0.19,
+      "changePct": 0.18,
       "date": "2026-12-03"
     }
   ],
@@ -159,12 +158,12 @@ window.TW_DAILY_BRIEF = {
   "summary": {
     "mode": "rule",
     "catalysts": [
-      "隔夜半導體與夜盤：費半 -2.59%、台積電 ADR -2.04%，台指期夜盤收 41,638（-0.91%），開盤預計位於關鍵線下方震盪觀察。",
+      "隔夜半導體與夜盤：費半 -2.59%、台積電 ADR -2.04%，台指期夜盤收 41,647（-0.89%），開盤預計位於關鍵線下方震盪觀察。",
       "波段與動能結構：大盤站上月線、挑戰季線反壓，RSI(14) 為 51.39（多頭強勢區 (50 至 70)），MACD 呈現零軸下反彈黃金交叉。",
       "事件與新聞催化：最近焦點為 D-1（12/04）美國 11 月非農就業報告；隔夜焦點新聞追蹤【Yahoo新聞】美股漲跌互見 輝達帶動AI類股下滑、台積電ADR跌2.04%。"
     ],
     "coreReminder": "核心倉（0050／00685L）：因 D-1 將面臨「美國 11 月非農就業報告」，維持既定週線部位與整戶維持率緩衝，不在數據公布前追高加槓桿。",
-    "satelliteReminder": "衛星倉（短線）：早盤緊盯關鍵線 41,766，站穩往第一關滿足點 42,161 推演；跌破且無力站回則看支撐 41,505 嚴守停損。"
+    "satelliteReminder": "衛星倉（短線）：早盤緊盯關鍵線 41,757，站穩往第一關滿足點 42,188 推演；跌破且無力站回則看支撐 41,487 嚴守停損。"
   },
   "news": [
     {
@@ -176,10 +175,10 @@ window.TW_DAILY_BRIEF = {
     },
     {
       "tag": "台指期／台股",
-      "title": "晨間解析：AI股賣壓再起，費半跌2.59%，台指期夜盤逆勢漲277點",
-      "source": "富聯網",
-      "publishedAt": "12/03 07:35",
-      "link": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPLWstVUZ2N2JKM3ZSSTJNbHo4QzFVVlExa2lDcmV0U1N0VFJPbXV4d2xudm94ZXE2R3BINXFzbElVSnRSQmpsbU9zQlV4RHVOdjRDdm1SaVV3NGNRejFpNGtzU1VvS1VLUUxNcHNtVmE2NTBrakdnTDhhU3NPWXAzM0dDSnlrRGI5?oc=5"
+      "title": "黃仁勳國會作證風波延燒 輝達重摔4%拖累費半、台指期夜盤力守41K",
+      "source": "BigGo 財經",
+      "publishedAt": "12/03 00:25",
+      "link": "https://news.google.com/rss/articles/CBMiekFVX3lxTE9LdmJNaU5wUFZrd3FvcWRzcGNtN2FSVGVoMkxXZzU2NXdfa1NJcGJ0a2tzaktsTzdtc0N1M3RxdFhPTl9KRDFQS1poZkZmbWVPOXUxMTVNVEhQMExKaVN5d1VkeVRtbVZOWk1VY3drclB6X1JVMFpwS1BB?oc=5"
     },
     {
       "tag": "總經／聯準會",
@@ -190,17 +189,17 @@ window.TW_DAILY_BRIEF = {
     },
     {
       "tag": "台指期／台股",
-      "title": "黃仁勳國會作證風波延燒 輝達重摔4%拖累費半、台指期夜盤力守41K",
-      "source": "BigGo 財經",
-      "publishedAt": "12/03 00:25",
-      "link": "https://news.google.com/rss/articles/CBMiekFVX3lxTE9LdmJNaU5wUFZrd3FvcWRzcGNtN2FSVGVoMkxXZzU2NXdfa1NJcGJ0a2tzaktsTzdtc0N1M3RxdFhPTl9KRDFQS1poZkZmbWVPOXUxMTVNVEhQMExKaVN5d1VkeVRtbVZOWk1VY3drclB6X1JVMFpwS1BB?oc=5"
-    },
-    {
-      "tag": "台指期／台股",
       "title": "美股開盤費半重挫逾2％！輝達跌3.64% 台指期夜盤紅翻黑",
       "source": "Yahoo新聞",
       "publishedAt": "12/02 22:57",
       "link": "https://news.google.com/rss/articles/CBMizAJBVV95cUxPWEhrOTdxejlJUXkyV0ZFYmRHUVNLQ20xMWwtYnpjOW0wRWt6WVVzYzNUWmo3R0l5cFFzaTdyZHFlM1h0S2F2Y3FocWxjLTRqLTVnYkNsZEhoSEJ2MGVVN05POW0xMUd1N3ltVkpUczRIYWt6R2xTMWNlWV9YWnNNRThNUDd2R2ZFUVdGMUtpN0psTkpZVHNkWjNqNk9uQUtRVTB3STNGeG94X1VvZ1QyYURaQjdRdmlWc1JlR05vSVVQZ1NBbW9aeUZ4UU5Nb3RiYkUxbVlPSDI4RnJrT3ZUS3FOOFNyNG1RR3ZNWTEzbmJkelRZUmlsQmg2eFdXR2xJN25SNFpJYXluZW1KTTFrSWhSZnVmYTlPMUpXVFcyQmY2NER5dWJYbFk0QzN0T2hXV0VUUk5lWXRRQVJjQ3ZzUF9kNW5HYkNndzdWcQ?oc=5"
+    },
+    {
+      "tag": "台指期／台股",
+      "title": "台指期夜盤力守41K！ AI交易降溫 費半下殺近4％",
+      "source": "中時新聞網",
+      "publishedAt": "12/02 22:45",
+      "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE5La1RJSllIODJCU2g2NjhacmI4cHJtMXJzNWZQTm5Zb0NGRWRNLW5sX25ud1lXUnpMWjVfdnZsS1dKZWdQX0tmcTJJVEhfM2hHR0lLZ1F2ZWUzaHV2RHpSOTZyUDFwblRvRndnZ1Fn?oc=5"
     }
   ]
 };
