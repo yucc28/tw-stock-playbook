@@ -1,5 +1,5 @@
 window.TW_DAILY_BRIEF = {
-  "generatedAt": "2026-12-04 07:26:07 TST",
+  "generatedAt": "2026-12-04 07:41:41 TST",
   "tradeDate": "2026-12-04",
   "headline": "台指期夜盤收 42,261（+239 / +0.57%） ｜ 費半 +3.90%",
   "anchorLabel": "臺指期126夜盤",
@@ -142,21 +142,21 @@ window.TW_DAILY_BRIEF = {
     }
   ],
   "summary": {
-    "mode": "rule",
+    "mode": "gemini",
     "catalysts": [
-      "隔夜半導體與夜盤：費半 +3.90%、台積電 ADR +1.47%，台指期夜盤收 42,261（+0.57%），開盤預計站上關鍵線偏強開出。",
-      "波段與動能結構：大盤站上月線、挑戰季線反壓，RSI(14) 為 48.73（空方弱勢區 (30 至 50)），MACD 呈現零軸下反彈黃金交叉。",
-      "事件與新聞催化：最近焦點為 今日（12/04）美國 11 月非農就業報告；隔夜焦點新聞追蹤【ETtoday財經雲】半導體、資安帶頭衝！美股費半收高破萬點　台指期夜盤漲239點。"
+      "隔夜美股半導體與夜盤表現：費城半導體大漲 3.9% 收在 10002.29 點破萬點，台積電 ADR 上漲 1.47% 收 376.05 美元，帶動臺指期 126 夜盤上漲 239 點收 42261.0 點。",
+      "台股技術結構：大盤前一交易日收在 41252.01 點，跌幅 0.69%，目前 MACD 處於零軸下反彈黃金交叉，RSI 14 為 48.73 落在空方弱勢區，短線關鍵線為 41911 點。",
+      "近期事件與新聞催化：今日將公布美國 11 月非農就業報告，市場同時關注 AI 威脅加密技術使比特幣暴跌等動態。"
     ],
-    "coreReminder": "核心倉（0050／00685L）：因 今日 將面臨「美國 11 月非農就業報告」，維持既定週線部位與整戶維持率緩衝，不在數據公布前追高加槓桿。",
-    "satelliteReminder": "衛星倉（短線）：早盤緊盯關鍵線 41,911，站穩往第一關滿足點 43,318 推演；跌破且無力站回則看支撐 41,383 嚴守停損。"
+    "coreReminder": "對於 0050 與 00685L 長線核心倉位，面對大盤 RSI 落在空方弱勢區及月線附近震盪，建議維持定期定額策略並靜待總經數據明朗。",
+    "satelliteReminder": "短線操作可密切觀察關鍵線 41911 點與夜盤高點區間，守穩關鍵線後短線第一上檔目標可看 43318 點，下方則以最近支撐 41383 點作為風控參考。"
   },
   "news": [
     {
       "tag": "美股／費半",
       "title": "半導體、資安帶頭衝！美股費半收高破萬點　台指期夜盤漲239點",
       "source": "ETtoday財經雲",
-      "publishedAt": "12/04 06:01",
+      "publishedAt": "12/04 07:09",
       "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE1SMTVETkxBWms0REZvcTg2am9qLUhxNHhpZTgydTdiTGs5bDhXdVItR0ZkUnN4eTVnbUpxcEo4eDRIeHRTeENycU1Va0xMN1pYSlHSAVBBVV95cUxPN0FPdmxuRFctT1YtNHVULV9INExldlN0M09ma1VvNUt0VjVseUtsZHRqSDAwMVRkaVJjdDFET1ZId2Y5QWM1S0ZXUDhnelF6OA?oc=5"
     },
     {
