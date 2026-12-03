@@ -526,7 +526,7 @@ def try_gemini_summary(brief_core: dict, news: list[dict], events: list[dict]) -
         "Content-Type": "application/json",
         "x-goog-api-key": api_key,
     }
-    for model in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"):
+    for model in ("gemini-3.5-flash-lite", "gemini-3.8-flash"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         try:
             res = fetch_json(url, data=body, headers=headers, timeout=25)
