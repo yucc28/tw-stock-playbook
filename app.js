@@ -531,7 +531,79 @@
                 el("div", { className: "num " + (m.changePct >= 0 ? "text-bull" : "text-bear"), style: "font-size:12px;", textContent: (m.changePct >= 0 ? "+" : "") + m.changePct + "%" })
               ])
             )
-          )
+          ),
+          (brief.upcomingEvents || []).length
+            ? el("div", { className: "brief-section" }, [
+                el("div", { className: "brief-subhead" }, [
+                  el("strong", { textContent: "近 7 日重大事件節點雷達" }),
+                  el("span", { className: "muted-text num", style: "font-size:12px;", textContent: "共 " + brief.upcomingEvents.length + " 項" })
+                ]),
+                el("div", { className: "event-strip" },
+                  brief.upcomingEvents.map((ev) =>
+                    el("div", { className: "event-pill" }, [
+                      el("span", {
+                        className: "tag num " + (ev.impact === "high" ? "tone-red" : "tone-amber"),
+                        textContent: ev.countdown
+                      }),
+                      el("div", { className: "event-body" }, [
+                        el("div", { className: "event-title", textContent: ev.dateLabel + " · " + ev.title }),
+                        el("div", { className: "event-note", textContent: ev.note })
+                      ])
+                    ])
+                  )
+                )
+              ])
+            : el("div", { className: "brief-section" }, [
+                el("div", { className: "brief-subhead" }, [
+                  el("strong", { textContent: "近 7 日重大事件節點雷達" }),
+                  el("span", { className: "tag tone-blue", textContent: "無重大排程" })
+                ]),
+                el("p", { className: "muted-text", style: "font-size:12.5px;", textContent: "未來 7 日無 FOMC／CPI／非農／月結算／營收截止或景氣燈號公布，操作回歸量價結構與關鍵點位。" })
+              ]),
+          brief.summary
+            ? el("div", { className: "brief-section" }, [
+                el("div", { className: "brief-subhead" }, [
+                  el("strong", { textContent: "盤前催化劑與雙週期提醒" }),
+                  el("span", {
+                    className: "tag " + (brief.summary.mode === "gemini" ? "tone-blue" : "tone-amber"),
+                    textContent: brief.summary.mode === "gemini" ? "AI 摘要" : "規則引擎"
+                  })
+                ]),
+                el("div", { className: "catalyst-box" }, [
+                  el("ul", { className: "catalyst-list" },
+                    (brief.summary.catalysts || []).map((c) => el("li", { textContent: c }))
+                  ),
+                  el("div", { className: "reminder-grid" }, [
+                    el("div", { className: "reminder-item", textContent: brief.summary.coreReminder }),
+                    el("div", { className: "reminder-item", textContent: brief.summary.satelliteReminder })
+                  ])
+                ])
+              ])
+            : null,
+          (brief.news || []).length
+            ? el("div", { className: "brief-section" }, [
+                el("div", { className: "brief-subhead" }, [
+                  el("strong", { textContent: "隔夜關鍵新聞（" + brief.news.length + " 則）" }),
+                  el("span", { className: "muted-text", style: "font-size:12px;", textContent: "點擊開啟來源原文" })
+                ]),
+                el("div", { className: "news-list" },
+                  brief.news.map((n) =>
+                    el("a", {
+                      className: "news-item",
+                      href: n.link,
+                      target: "_blank",
+                      rel: "noopener noreferrer"
+                    }, [
+                      el("div", { className: "news-main" }, [
+                        el("span", { className: "tag tone-blue", style: "font-size:11px; padding:1px 6px;", textContent: n.tag }),
+                        el("span", { className: "news-title", textContent: n.title })
+                      ]),
+                      el("span", { className: "news-meta", textContent: n.source + " · " + n.publishedAt })
+                    ])
+                  )
+                )
+              ])
+            : null
         ])
       );
     }
