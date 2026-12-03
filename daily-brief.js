@@ -1,5 +1,5 @@
 window.TW_DAILY_BRIEF = {
-  "generatedAt": "2026-12-03 07:55:41 TST",
+  "generatedAt": "2026-12-03 08:01:55 TST",
   "tradeDate": "2026-12-03",
   "headline": "台指期夜盤收 41,394（+277 / +0.67%） ｜ 費半 -2.59%",
   "anchorLabel": "臺指期126夜盤",
@@ -99,9 +99,9 @@ window.TW_DAILY_BRIEF = {
     {
       "symbol": "TWD=X",
       "label": "美元兌台幣",
-      "price": 32.96,
-      "change": 0.09,
-      "changePct": 0.27,
+      "price": 32.9,
+      "change": 0.03,
+      "changePct": 0.09,
       "date": "2026-12-02"
     }
   ]
