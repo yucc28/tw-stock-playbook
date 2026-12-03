@@ -2,8 +2,14 @@ name: Daily 06:00 Market Brief
 
 on:
   schedule:
-    - cron: "0 22 * * 1-5"
+    # 台灣時間 05:53 與 06:17（避開 :00 整點尖峰，並提供備援重試）
+    - cron: "53 21 * * 1-5"
+    - cron: "17 22 * * 1-5"
   workflow_dispatch:
+
+concurrency:
+  group: daily-market-brief
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -23,7 +29,12 @@ jobs:
       - name: Generate 06:00 Taiwan and US market brief
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python scripts/generate_daily_brief.py
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python scripts/generate_daily_brief.py --skip-if-fresh
+          else
+            python scripts/generate_daily_brief.py
+          fi
 
       - name: Commit and push updated brief
         run: |

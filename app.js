@@ -1651,7 +1651,21 @@
     });
   }
 
+  async function refreshLatestBrief() {
+    try {
+      const resp = await fetch("./data/daily_brief.json?t=" + Date.now(), { cache: "no-store" });
+      if (!resp.ok) return;
+      const latest = await resp.json();
+      const currentGen = (window.TW_DAILY_BRIEF && window.TW_DAILY_BRIEF.generatedAt) || "";
+      if (latest && latest.generatedAt && latest.generatedAt > currentGen) {
+        window.TW_DAILY_BRIEF = latest;
+        renderOverview();
+      }
+    } catch (e) {}
+  }
+
   setupEvents();
   renderAll();
+  refreshLatestBrief();
   initFirebase();
 })();

@@ -703,7 +703,31 @@ def build_brief() -> dict:
     return brief
 
 
+def is_brief_fresh_for_today(now_tst: datetime) -> bool:
+    if not JSON_OUT.exists():
+        return False
+    try:
+        existing = json.loads(JSON_OUT.read_text(encoding="utf-8"))
+        today_str = now_tst.strftime("%Y-%m-%d")
+        if existing.get("tradeDate") != today_str:
+            return False
+        gen_raw = (existing.get("generatedAt") or "").replace(" TST", "").strip()
+        gen_dt = datetime.strptime(gen_raw, "%Y-%m-%d %H:%M:%S").replace(tzinfo=TST)
+        cutoff = now_tst.replace(hour=5, minute=30, second=0, microsecond=0)
+        return gen_dt >= cutoff
+    except Exception:
+        return False
+
+
 def main():
+    import sys
+
+    skip_if_fresh = "--skip-if-fresh" in sys.argv[1:]
+    now_tst = datetime.now(TST)
+    if skip_if_fresh and is_brief_fresh_for_today(now_tst):
+        print(f"Daily brief for {now_tst.strftime('%Y-%m-%d')} is already fresh (>= 05:30 TST); skipping.")
+        return
+
     brief = build_brief()
     JSON_OUT.parent.mkdir(parents=True, exist_ok=True)
     JSON_OUT.write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")

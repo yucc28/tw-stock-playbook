@@ -1,77 +1,63 @@
 {
-  "generatedAt": "2026-12-03 17:29:34 TST",
-  "tradeDate": "2026-12-03",
-  "headline": "台指期夜盤收 41,693（-329 / -0.78%） ｜ 費半 -2.59%",
+  "generatedAt": "2026-12-04 07:26:07 TST",
+  "tradeDate": "2026-12-04",
+  "headline": "台指期夜盤收 42,261（+239 / +0.57%） ｜ 費半 +3.90%",
   "anchorLabel": "臺指期126夜盤",
-  "anchorClose": 41693.0,
-  "keyLine": 41773,
+  "anchorClose": 42261.0,
+  "keyLine": 41911,
   "keyLineNote": "站上看多、跌破看空，今日先看這條線守不守得住",
   "supports": [
     35442,
     38912,
-    39984,
-    40522,
+    39976,
+    40474,
     40992,
-    41053,
-    41342,
-    41517
+    41056,
+    41383
   ],
   "pressures": [
-    41948,
-    42204,
-    42379,
     42706,
+    42790,
+    43318,
+    44197,
     44420,
     44525,
-    44817,
+    44881,
     46996,
     50138,
     53920
   ],
-  "firstTargetUp": 42204,
-  "firstTargetDown": 41342,
+  "firstTargetUp": 43318,
+  "firstTargetDown": 40504,
   "taifexNight": {
     "symbolId": "TXFL6-M",
     "name": "臺指期126",
     "open": 41990.0,
-    "high": 42028.0,
-    "low": 41597.0,
-    "close": 41693.0,
+    "high": 42440.0,
+    "low": 41033.0,
+    "close": 42261.0,
     "ref": 42022.0,
-    "diff": -329.0,
-    "diffRate": -0.78,
-    "volume": 7361,
+    "diff": 239.0,
+    "diffRate": 0.57,
+    "volume": 54397,
     "date": "20261203",
-    "time": "172935"
+    "time": "045957"
   },
-  "taifexDay": {
-    "symbolId": "TXF-S",
-    "name": "臺指現貨",
-    "open": 41212.15,
-    "high": 42212.98,
-    "low": 41034.21,
-    "close": 42043.09,
-    "ref": 41252.01,
-    "diff": 791.08,
-    "diffRate": 1.92,
-    "volume": 0,
-    "date": "20261203",
-    "time": "133315"
-  },
+  "taifexDay": null,
   "twii": {
-    "price": 42043.09,
-    "change": 791.08,
-    "changePct": 1.92,
-    "date": "2026-12-03",
-    "ma5": 41052.55,
-    "ma20": 40521.55,
-    "ma60": 44817.15,
-    "rsi14": 51.39,
-    "rsiNote": "多頭強勢區 (50 至 70)",
+    "price": 41252.01,
+    "change": -288.03,
+    "changePct": -0.69,
+    "date": "2026-12-02",
+    "ma5": 40474.3,
+    "ma20": 40498.13,
+    "ma60": 44880.72,
+    "rsi14": 48.73,
+    "rsiNote": "空方弱勢區 (30 至 50)",
     "macd": {
-      "dif": -978.93,
-      "dea": -1499.91,
-      "hist": 520.98,
+      "dif": -1203.54,
+      "dea": -1630.16,
+      "hist": 426.62,
       "status": "零軸下反彈黃金交叉"
     }
   },
@@ -79,41 +65,41 @@
     {
       "symbol": "^SOX",
       "label": "費城半導體",
-      "price": 9626.8,
-      "change": -256.39,
-      "changePct": -2.59,
-      "date": "2026-12-02"
+      "price": 10002.29,
+      "change": 375.49,
+      "changePct": 3.9,
+      "date": "2026-12-03"
     },
     {
       "symbol": "^IXIC",
       "label": "那斯達克",
-      "price": 24689.01,
-      "change": -111.04,
-      "changePct": -0.45,
-      "date": "2026-12-02"
+      "price": 24773.02,
+      "change": 84.01,
+      "changePct": 0.34,
+      "date": "2026-12-03"
     },
     {
       "symbol": "^GSPC",
       "label": "標普 500",
-      "price": 7401.26,
-      "change": -2.94,
-      "changePct": -0.04,
-      "date": "2026-12-02"
+      "price": 7405.98,
+      "change": 4.72,
+      "changePct": 0.06,
+      "date": "2026-12-03"
     },
     {
       "symbol": "TSM",
       "label": "台積電 ADR",
-      "price": 370.61,
-      "change": -7.71,
-      "changePct": -2.04,
-      "date": "2026-12-02"
+      "price": 376.05,
+      "change": 5.44,
+      "changePct": 1.47,
+      "date": "2026-12-03"
     },
     {
       "symbol": "TWD=X",
       "label": "美元兌台幣",
-      "price": 32.96,
-      "change": 0.06,
-      "changePct": 0.19,
+      "price": 32.92,
+      "change": 0.02,
+      "changePct": 0.05,
       "date": "2026-12-03"
     }
   ],
@@ -121,8 +107,8 @@
     {
       "date": "2026-12-04",
       "dateLabel": "12/04",
-      "daysLeft": 1,
-      "countdown": "D-1",
+      "daysLeft": 0,
+      "countdown": "今日",
       "title": "美國 11 月非農就業報告",
       "impact": "high",
       "note": "台北時間 21:30 公布，影響美債殖利率與降息預期"
@@ -130,8 +116,8 @@
     {
       "date": "2026-12-09",
       "dateLabel": "12/09",
-      "daysLeft": 6,
-      "countdown": "D-6",
+      "daysLeft": 5,
+      "countdown": "D-5",
       "title": "美國 FOMC 利率決議與點陣圖",
       "impact": "high",
       "note": "台北時間 12/10 03:00 公布，牽動全球資金與科技股估值"
@@ -139,8 +125,8 @@
     {
       "date": "2026-12-10",
       "dateLabel": "12/10",
-      "daysLeft": 7,
-      "countdown": "D-7",
+      "daysLeft": 6,
+      "countdown": "D-6",
       "title": "美國 11 月 CPI 消費者物價指數",
       "impact": "high",
       "note": "台北時間 21:30 公布，驗證通膨黏性"
@@ -148,58 +134,58 @@
     {
       "date": "2026-12-10",
       "dateLabel": "12/10",
-      "daysLeft": 7,
-      "countdown": "D-7",
+      "daysLeft": 6,
+      "countdown": "D-6",
       "title": "台積電與上市櫃月營收公告截止",
       "impact": "medium",
       "note": "檢視權值股營收年增率與 AI 訂單動能"
     }
   ],
   "summary": {
-    "mode": "gemini",
+    "mode": "rule",
     "catalysts": [
-      "美股漲跌互見，費城半導體下跌2.59%，台積電ADR下跌2.04%，輝達帶動AI類股下滑，台指期夜盤收在41693.0點，跌幅0.78%。",
-      "台股加權指數目前收在42043.09點，上漲791.08點，漲幅1.92%，技術指標RSI14處於多頭強勢區，MACD維持零軸下反彈黃金交叉。",
-      "近期重大事件關注12月4日美國11月非農就業報告與12月9日美國FOMC利率決議與點陣圖。"
+      "隔夜半導體與夜盤：費半 +3.90%、台積電 ADR +1.47%，台指期夜盤收 42,261（+0.57%），開盤預計站上關鍵線偏強開出。",
+      "波段與動能結構：大盤站上月線、挑戰季線反壓，RSI(14) 為 48.73（空方弱勢區 (30 至 50)），MACD 呈現零軸下反彈黃金交叉。",
+      "事件與新聞催化：最近焦點為 今日（12/04）美國 11 月非農就業報告；隔夜焦點新聞追蹤【ETtoday財經雲】半導體、資安帶頭衝！美股費半收高破萬點　台指期夜盤漲239點。"
     ],
-    "coreReminder": "0050與00685L核心長線倉請持續關注大盤技術結構與月線支撐，並留意總經數據公布前的市場波動風險。",
-    "satelliteReminder": "衛星短線操作請留意關鍵線41773點與nearestSupport支撐41517點，第一上檔目標點位為42204點。"
+    "coreReminder": "核心倉（0050／00685L）：因 今日 將面臨「美國 11 月非農就業報告」，維持既定週線部位與整戶維持率緩衝，不在數據公布前追高加槓桿。",
+    "satelliteReminder": "衛星倉（短線）：早盤緊盯關鍵線 41,911，站穩往第一關滿足點 43,318 推演；跌破且無力站回則看支撐 41,383 嚴守停損。"
   },
   "news": [
     {
       "tag": "美股／費半",
-      "title": "美股漲跌互見 輝達帶動AI類股下滑、台積電ADR跌2.04%",
-      "source": "Yahoo新聞",
-      "publishedAt": "12/03 07:11",
-      "link": "https://news.google.com/rss/articles/CBMiugJBVV95cUxQX2NwUWtYVUpYcGJqNzlHenJ1T2ZPOGNvM29fcEQzRnhzWnh1MmZ3UGZLZDEwWnpEb2xZSmpGSXpVSmhueFFBbXZqSXluTW93SHVEb3FOSTBhdWVrNEhDeEVDeklxVkh1MXJ3Z3I1RlRZT0RuRm9TQkE2SXQzQWx2TEN6SnFlSjBSOWpjbmFHWHJNa3NmbWJZS2hsczU3SVdWY2dtQUxRNEt6ZVZCampoRmVjMnhyMGlhZG9tYTNlazE4LWRjOWJkVkc4STR6ME1YNkhhZ2NMZmhFMTVjRUFJWV82alozR1Q3a3dycmFleVVxVVV3elcxVTRkVVpXMHEwY3p0ampGdUJJSENtcmpHR0otZnVoSlEtSHpDUTBMeTB6NVg0WE9IaHhTSDJUdEdIcm5fV3pJTDdnZw?oc=5"
+      "title": "半導體、資安帶頭衝！美股費半收高破萬點　台指期夜盤漲239點",
+      "source": "ETtoday財經雲",
+      "publishedAt": "12/04 06:01",
+      "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE1SMTVETkxBWms0REZvcTg2am9qLUhxNHhpZTgydTdiTGs5bDhXdVItR0ZkUnN4eTVnbUpxcEo4eDRIeHRTeENycU1Va0xMN1pYSlHSAVBBVV95cUxPN0FPdmxuRFctT1YtNHVULV9INExldlN0M09ma1VvNUt0VjVseUtsZHRqSDAwMVRkaVJjdDFET1ZId2Y5QWM1S0ZXUDhnelF6OA?oc=5"
     },
     {
       "tag": "台指期／台股",
-      "title": "黃仁勳國會作證風波延燒 輝達重摔4%拖累費半、台指期夜盤力守41K",
-      "source": "BigGo 財經",
-      "publishedAt": "12/03 00:25",
-      "link": "https://news.google.com/rss/articles/CBMiekFVX3lxTE9LdmJNaU5wUFZrd3FvcWRzcGNtN2FSVGVoMkxXZzU2NXdfa1NJcGJ0a2tzaktsTzdtc0N1M3RxdFhPTl9KRDFQS1poZkZmbWVPOXUxMTVNVEhQMExKaVN5d1VkeVRtbVZOWk1VY3drclB6X1JVMFpwS1BB?oc=5"
+      "title": "AI威脅加密技術比特幣暴跌12％！美股費半破萬點、台指期夜盤漲239點",
+      "source": "中時新聞網",
+      "publishedAt": "12/04 06:08",
+      "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTFByZDhzczJOdHU3OFRXRkp1LUJwRk1DeTloNnV3NEFTUmxnNS10QzNuQ2NpVzNqMVo4ZFNDQXNZNHRldzAzZTlyWWgtMkhUbkk3ejU5OHlXNElFWndIZ3dXVzhmcTE3NHJVbXQyWWp3?oc=5"
     },
     {
       "tag": "總經／聯準會",
-      "title": "《美債》小非農優於預期 10年債殖利率站穩5%",
-      "source": "CMoney",
-      "publishedAt": "12/03 07:47",
-      "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE94TlFKdVhBaVNTN1duc0d5SUhrLWNjYTdPOTVzY2NKSHBSU3J5UHJEcWdrU1IxYUlnaVRhM3VoZUpLbmo2NGhoeVZsQUoweFJLOW9zc3JuMzQ?oc=5"
+      "title": "《美債》靜待非農就業報告 10年債殖利率守穩5%",
+      "source": "MoneyDJ",
+      "publishedAt": "12/04 06:59",
+      "link": "https://news.google.com/rss/articles/CBMikgFBVV95cUxOREREMEFfdzFtVlFNTFc3RUFnOEJVVlBDWFlGdXRNV3luS2JHZHNjX3FEdU82NG9Vczc0OHBWcm1ib3ZxajNOejhpYklOSHhpTW02a1JJbi03VlV1Q2Z3TlFBdGxVSlB2ZVMwMkdVaUJJcHN0aHo2Mmt2MDgtR1JhNmJ3M1gzZFBKNVpFbXJTTWU1QQ?oc=5"
     },
     {
-      "tag": "台指期／台股",
-      "title": "美股開盤費半重挫逾2％！輝達跌3.64% 台指期夜盤紅翻黑",
-      "source": "Yahoo新聞",
-      "publishedAt": "12/02 22:57",
-      "link": "https://news.google.com/rss/articles/CBMizAJBVV95cUxPWEhrOTdxejlJUXkyV0ZFYmRHUVNLQ20xMWwtYnpjOW0wRWt6WVVzYzNUWmo3R0l5cFFzaTdyZHFlM1h0S2F2Y3FocWxjLTRqLTVnYkNsZEhoSEJ2MGVVN05POW0xMUd1N3ltVkpUczRIYWt6R2xTMWNlWV9YWnNNRThNUDd2R2ZFUVdGMUtpN0psTkpZVHNkWjNqNk9uQUtRVTB3STNGeG94X1VvZ1QyYURaQjdRdmlWc1JlR05vSVVQZ1NBbW9aeUZ4UU5Nb3RiYkUxbVlPSDI4RnJrT3ZUS3FOOFNyNG1RR3ZNWTEzbmJkelRZUmlsQmg2eFdXR2xJN25SNFpJYXluZW1KTTFrSWhSZnVmYTlPMUpXVFcyQmY2NER5dWJYbFk0QzN0T2hXV0VUUk5lWXRRQVJjQ3ZzUF9kNW5HYkNndzdWcQ?oc=5"
+      "tag": "美股／費半",
+      "title": "AI威脅加密技術！比特幣暴跌近14% 美股費半漲3.9％、台積電ADR漲逾1%",
+      "source": "Newtalk新聞",
+      "publishedAt": "12/04 07:22",
+      "link": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE5abEtBeGtTdTR1cFVPcjFoOFpfcHNzb2FkMkZYOWJ1WHdmUlFKSlRQTWtNcy1TNWN0Ul9NX2dFWC1lNnYtUzRXSl8xc2cweS1DTkw0ZTFISVZ0QTA?oc=5"
     },
     {
-      "tag": "台指期／台股",
-      "title": "台指期夜盤力守41K！ AI交易降溫 費半下殺近4％",
-      "source": "中時新聞網",
-      "publishedAt": "12/02 22:45",
-      "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE5La1RJSllIODJCU2g2NjhacmI4cHJtMXJzNWZQTm5Zb0NGRWRNLW5sX25ud1lXUnpMWjVfdnZsS1dKZWdQX0tmcTJJVEhfM2hHR0lLZ1F2ZWUzaHV2RHpSOTZyUDFwblRvRndnZ1Fn?oc=5"
+      "tag": "美股／費半",
+      "title": "市場觀望黃仁勳公開聽證！美股四指一紅三黑「僅費半漲1%」 輝達跌逾2%、台積電ADR小漲0.69%",
+      "source": "Yahoo股市",
+      "publishedAt": "12/03 22:59",
+      "link": "https://news.google.com/rss/articles/CBMimwNBVV95cUxPTTM4eXRyNXhQeG85Q3Nfc0VqYzE2Q1FWVFFHVHdsa2hxekpxVno4YXh3ZVRLS3dLVi1MS2dGb1gwQVQtZFctanpvbXBYc3NNT1d3MjdGeXFORktmUlZjTjFSd2h2V2N4SXo5VHpPbHRXY0pjTm8zS3F2TlJPcjN0b3p2YmM4OTJrWENSeDNxYTR4SzNKV1lteC1COEZkWk5ueWNLQm85ci02T013VDYyaVByWUZwaHFOdG04UzBxeU00V2tlOW9qSmlhcEhjUGNRMVdQbFdiVXc0SndtbU9ENzZnUEZncWs2QkQzazVrSERWb2ktNmwyT0pjazBXUTBsSXEtbHlZSUNOcWRiZG9YUTU0T0x0em12UWFTekFHV1p0WFNmOWhISWd6bGtJdU12NmxwMFdBdEN0X1RiaWJqSkwwcmpGSlVQN0FYaVBUM1VlRkdoZmRSb0dmY0FGb1JIMXVsR1o1cWJqTHBWVjhaOEU0SFFLakMxcXY2M1NYMjVzYVBEcmQzXzJZamhXSjJ1MmVSNENDbmw0ZXM?oc=5"
     }
   ]
 }
