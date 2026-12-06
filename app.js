@@ -661,7 +661,16 @@
       const leftStage = el("div", { className: "stage-col" }, [
         el("div", { className: "stage-head" }, [
           el("h2", { textContent: "今日 06:00 台指期與美股盤前早報" }),
-          el("span", { className: "tag tone-gold num", textContent: brief.tradeDate + " · " + brief.anchorLabel })
+          el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;" }, [
+            el("span", { className: "tag tone-gold num", textContent: brief.tradeDate + " · " + brief.anchorLabel }),
+            el("a", {
+              className: "btn ghost sm",
+              href: "./reports/daily/" + encodeURIComponent(brief.tradeDate) + ".pdf",
+              target: "_blank",
+              rel: "noopener",
+              textContent: "下載今日 A4 PDF"
+            })
+          ])
         ]),
         el("div", { className: "keyline-hero" }, [
           el("div", { className: "keyline-main" }, [
@@ -1651,6 +1660,45 @@
     });
   }
 
+  async function loadBriefArchive() {
+    try {
+      const resp = await fetch("./reports/daily/index.json?t=" + Date.now(), { cache: "no-store" });
+      if (!resp.ok) return;
+      const items = await resp.json();
+      if (!Array.isArray(items) || !items.length) return;
+      const root = document.getElementById("panel-overview");
+      if (!root) return;
+      const existing = root.querySelector(".a4-archive-card");
+      if (existing) existing.remove();
+
+      const list = el("div", { className: "archive-list" },
+        items.slice(0, 14).map((item) =>
+          el("div", { className: "archive-row" }, [
+            el("div", { className: "archive-info" }, [
+              el("strong", { className: "num", textContent: item.tradeDate }),
+              el("span", { className: "muted-text", textContent: " · 關鍵線 " + Number(item.keyLine || 0).toLocaleString("zh-TW") + " · " + (item.headline || "") })
+            ]),
+            el("a", {
+              className: "btn ghost sm",
+              href: "./" + item.pdfPath,
+              target: "_blank",
+              rel: "noopener",
+              textContent: "開啟 A4 PDF"
+            })
+          ])
+        )
+      );
+
+      root.appendChild(el("div", { className: "card a4-archive-card" }, [
+        el("div", { className: "stage-head" }, [
+          el("h2", { textContent: "歷史 A4 盤前早報歸檔" }),
+          el("span", { className: "tag tone-blue num", textContent: "共 " + items.length + " 份" })
+        ]),
+        list
+      ]));
+    } catch (e) {}
+  }
+
   async function refreshLatestBrief() {
     try {
       const resp = await fetch("./data/daily_brief.json?t=" + Date.now(), { cache: "no-store" });
@@ -1662,6 +1710,7 @@
         renderOverview();
       }
     } catch (e) {}
+    loadBriefArchive();
   }
 
   setupEvents();

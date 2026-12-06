@@ -740,6 +740,10 @@ def main():
     print(f"KeyLine: {brief['keyLine']} | UpTarget: {brief['firstTargetUp']} | RSI14: {brief['twii']['rsi14']} | MACD: {brief['twii']['macd']}")
     print(f"Events (7d): {len(brief['upcomingEvents'])} | News: {len(brief['news'])} | SummaryMode: {brief['summary']['mode']}")
 
+    from render_brief_a4 import render_brief_pdf
+
+    render_brief_pdf(brief)
+
 
 if __name__ == "__main__":
     main()

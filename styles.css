@@ -1179,3 +1179,29 @@ input[type="range"] {
     transition-duration: 0.01ms !important;
   }
 }
+
+.a4-archive-card {
+  margin-top: 16px;
+}
+
+.archive-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.archive-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  flex-wrap: wrap;
+}
+
+.archive-info {
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
