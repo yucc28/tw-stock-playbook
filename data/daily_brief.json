@@ -1,62 +1,46 @@
 {
-  "generatedAt": "2026-12-05 11:13:35 TST",
-  "tradeDate": "2026-12-05",
-  "headline": "台指期夜盤收 40,698（+16 / +0.04%） ｜ 費半 -6.40%",
+  "generatedAt": "2026-12-08 08:02:27 TST",
+  "tradeDate": "2026-12-08",
+  "headline": "台指期夜盤收 38,534（-377 / -0.97%） ｜ 費半 -3.96%",
   "anchorLabel": "臺指期126夜盤",
-  "anchorClose": 40698.0,
-  "keyLine": 40747,
+  "anchorClose": 38534.0,
+  "keyLine": 38750,
   "keyLineNote": "站上看多、跌破看空，今日先看這條線守不守得住",
   "supports": [
     35442,
-    38912,
-    39511,
-    39939,
-    39984,
-    40319,
-    40585
+    37045,
+    37685,
+    38110
   ],
   "pressures": [
+    38912,
+    39175,
+    39815,
+    39984,
+    40240,
+    40585,
     40992,
     41056,
-    41127,
     41384,
-    41555,
-    41935,
-    42706,
-    44420,
-    44525,
-    44724
+    42706
   ],
-  "firstTargetUp": 41555,
-  "firstTargetDown": 39939,
+  "firstTargetUp": 39815,
+  "firstTargetDown": 37685,
   "taifexNight": {
     "symbolId": "TXFL6-M",
     "name": "臺指期126",
-    "open": 40734.0,
-    "high": 41176.0,
-    "low": 40368.0,
-    "close": 40698.0,
-    "ref": 40682.0,
-    "diff": 16.0,
-    "diffRate": 0.04,
-    "volume": 49787,
-    "date": "20261204",
-    "time": "045959"
+    "open": 39041.0,
+    "high": 39391.0,
+    "low": 38326.0,
+    "close": 38534.0,
+    "ref": 38911.0,
+    "diff": -377.0,
+    "diffRate": -0.97,
+    "volume": 41649,
+    "date": "20261207",
+    "time": "045958"
   },
-  "taifexDay": {
-    "symbolId": "TXF-S",
-    "name": "臺指現貨",
-    "open": 0.0,
-    "high": 42466.63,
-    "low": 40937.9,
-    "close": 40963.46,
-    "ref": 42043.09,
-    "diff": -1079.63,
-    "diffRate": -2.57,
-    "volume": 0,
-    "date": "20261204",
-    "time": "133315"
-  },
+  "taifexDay": null,
   "twii": {
     "price": 40963.46,
     "change": -1079.63,
@@ -65,12 +49,12 @@
     "ma5": 41383.63,
     "ma20": 40584.64,
     "ma60": 44724.02,
-    "rsi14": 47.69,
+    "rsi14": 47.6,
     "rsiNote": "空方弱勢區 (30 至 50)",
     "macd": {
-      "dif": -884.24,
-      "dea": -1384.75,
-      "hist": 500.51,
+      "dif": -891.86,
+      "dea": -1395.88,
+      "hist": 504.02,
       "status": "零軸下反彈黃金交叉"
     }
   },
@@ -78,34 +62,34 @@
     {
       "symbol": "^SOX",
       "label": "費城半導體",
-      "price": 9362.48,
-      "change": -639.81,
-      "changePct": -6.4,
-      "date": "2026-12-04"
+      "price": 8991.85,
+      "change": -370.63,
+      "changePct": -3.96,
+      "date": "2026-12-07"
     },
     {
       "symbol": "^IXIC",
       "label": "那斯達克",
-      "price": 24186.78,
-      "change": -586.24,
-      "changePct": -2.37,
-      "date": "2026-12-04"
+      "price": 23826.04,
+      "change": -360.74,
+      "changePct": -1.49,
+      "date": "2026-12-07"
     },
     {
       "symbol": "^GSPC",
       "label": "標普 500",
-      "price": 7297.07,
-      "change": -108.91,
-      "changePct": -1.47,
-      "date": "2026-12-04"
+      "price": 7222.54,
+      "change": -74.53,
+      "changePct": -1.02,
+      "date": "2026-12-07"
     },
     {
       "symbol": "TSM",
       "label": "台積電 ADR",
-      "price": 358.41,
-      "change": -17.64,
-      "changePct": -4.69,
-      "date": "2026-12-04"
+      "price": 340.8,
+      "change": -17.61,
+      "changePct": -4.91,
+      "date": "2026-12-07"
     },
     {
       "symbol": "TWD=X",
@@ -120,8 +104,8 @@
     {
       "date": "2026-12-09",
       "dateLabel": "12/09",
-      "daysLeft": 4,
-      "countdown": "D-4",
+      "daysLeft": 1,
+      "countdown": "D-1",
       "title": "美國 FOMC 利率決議與點陣圖",
       "impact": "high",
       "note": "台北時間 12/10 03:00 公布，牽動全球資金與科技股估值"
@@ -129,8 +113,8 @@
     {
       "date": "2026-12-10",
       "dateLabel": "12/10",
-      "daysLeft": 5,
-      "countdown": "D-5",
+      "daysLeft": 2,
+      "countdown": "D-2",
       "title": "美國 11 月 CPI 消費者物價指數",
       "impact": "high",
       "note": "台北時間 21:30 公布，驗證通膨黏性"
@@ -138,8 +122,8 @@
     {
       "date": "2026-12-10",
       "dateLabel": "12/10",
-      "daysLeft": 5,
-      "countdown": "D-5",
+      "daysLeft": 2,
+      "countdown": "D-2",
       "title": "台積電與上市櫃月營收公告截止",
       "impact": "medium",
       "note": "檢視權值股營收年增率與 AI 訂單動能"
@@ -148,48 +132,48 @@
   "summary": {
     "mode": "gemini",
     "catalysts": [
-      "隔夜美股與半導體表現：費城半導體大跌 6.4%、那斯達克跌 2.37%、台積電 ADR 跌 4.69%，主要受到非農意外爆冷與輝達下殺近 8% 拖累。",
-      "台股技術結構與夜盤：大盤前一交易日收在 40963.46 點、跌幅 2.57%，MACD 顯示零軸下反彈黃金交叉，而臺指期 126 夜盤收在 40698.0 點、逆勢翻紅 16.0 點。",
-      "近期事件與新聞催化：包含 12 月 9 日美國 FOMC 利率決議與點陣圖、12 月 10 日美國 11 月 CPI 消費者物價指數以及台積電與上市櫃月營收公告截止。"
+      "隔夜美股四大指數收黑，費城半導體大跌3.96%、那斯達克跌1.49%、標普500跌1.02%、台積電ADR重挫4.91%，台指期夜盤下跌377點、收在38534點。",
+      "台股技術結構方面，加權指數前一交易日收在40963.46點，跌幅2.57%，MACD維持零軸下反彈黃金交叉，RSI14處於47.6的空方弱勢區，面臨止跌考驗。",
+      "近期事件與新聞催化包含美國 FOMC 利率決議與點陣圖、美國 11 月 CPI 消費者物價指數，以及台積電與上市櫃月營收公告截止。"
     ],
-    "coreReminder": "面對非農爆冷與費半崩跌的外部逆風，0050 與 00685L 核心長線倉應維持紀律配置，關注指數在 40584.64 點附近月線（ma20）的支撐力道。",
-    "satelliteReminder": "衛星短線操作須密切盯緊關鍵線 40747 點，若盤中突破站穩則有望挑戰第一上檔目標點位 41555 點，下方則以最近支撐 40585 點為防守點。"
+    "coreReminder": "面對美股回檔與台股月營收公告、FOMC決議等重大總經事件，0050與00685L核心長線倉應保持紀律配置，關注長線基本面與波動風險。",
+    "satelliteReminder": "衛星短線操作關鍵線可關注38750點，若台指期夜盤收在38534點且鄰近支撐在38110點，短線操作應嚴守停損，上方目標點位先看第一目標價39815點。"
   },
   "news": [
     {
       "tag": "美股／費半",
-      "title": "〈美股盤後〉非農意外爆冷 輝達下殺近8% 台積電ADR跌超4% 費半崩逾6%",
-      "source": "鉅亨網",
-      "publishedAt": "12/05 06:17",
-      "link": "https://news.google.com/rss/articles/CBMiT0FVX3lxTE0xOVFZS2h2ZjNzVGJDd3V5TkIzOUtCc2k4cFFiMk16V1cyVU5aTTNXa2pxa3ViTUFIYm5ZRXp6MnN3Y1Y3UVJ0VW5lby1BOUU?oc=5"
+      "title": "輝達風波不斷、AI股遭利空夾擊！美股4指數收黑、費半暴跌近4% 台股ADR多收低、台指期夜盤退回3萬8",
+      "source": "Yahoo股市",
+      "publishedAt": "12/08 07:20",
+      "link": "https://news.google.com/rss/articles/CBMiugNBVV95cUxOMElyZklKUUFEOFZsRlhxcGVsUl8yZHlON3hpTFNha3BlemgwN044b3RySFRVbzlEX1A0cUM2T2J2UU1zWmR6RlpEdXA4UEw0X1BJdXkxOXV0QWJsZDRNS3dTczYyMXZfaEp4SkZUSjhNRjhUdVF4ekVkbjFGdzQ0SUlSNDBWVzk5ZWFjaHZ4Wm5yaVRQcmx4c2s4dW0zc3BLMHZTb3B4VXB1bXRJdVB1ZFplZzJLMTJ3NDVyQzM3ZlU5anRqMF91dm5EMW9UN0VYdXJHUkx5eG9DdW5EcTZjZ1BrZDF3Q1R0Rk5DX1V4b2g0WmVYNmM5NUZfMUloZGk5czA4Y2lBd19WOF9IVFBybE1icmJhb2FiZzQya3hQOFcweHNMeERLM1N5U1Zkd09qaC1raDQwT2xDRGNEYVFlcUZhM2xkY2FtNlU5Y2FmVVFCR3RJMFF1R2UtQ0Raa2hPb1pMT2RzeDZYS1Zxb0lPa0otR0toNHJycVFOUzVhbEx1TG54X3Y1RXBiNmhVbkRGVjRxV1JQQUViQW5KRjJCU19YV3U5clUwV2VFamx5TlpJZ2IxSnZJaERn?oc=5"
     },
     {
       "tag": "台指期／台股",
-      "title": "台指期夜盤守4萬「不代表利空不存在」！AI股逆風中，台積電ADR跌4%費半殺6%、輝達一堆事：台鏈壓力難逃",
-      "source": "今周刊",
-      "publishedAt": "12/05 10:39",
-      "link": "https://news.google.com/rss/articles/CBMigAFBVV95cUxNLXVyZ1p3N1RieE01aWJ1RHRkTWV2c2VqU0lsS0oyaTNPUWVZZm1NZ3NSdjU5N0RPWk40R0lMdkJsUWJ0WGNYTXJWQ3prc2NUZy1zM1pRNDdIdEFlUUdGakl5VGR1RlRNQ2JhMlhRelZqVjVaMjFCY2FHb3pEMU1tZQ?oc=5"
+      "title": "【盤前】輝達殺近6%費半重挫近4%！台指夜盤跌377點 台股今拼止跌",
+      "source": "三立新聞",
+      "publishedAt": "12/08 07:37",
+      "link": "https://news.google.com/rss/articles/CBMiS0FVX3lxTE9EcUtKcHlzX2p1Mm1wVDdpRWwzYjJuUjRPSVpUZ0stM2wyTmxQQUhDRU1oak9LYS1XUTdkeml5Sk1EeEs0WC1kc041QQ?oc=5"
     },
     {
       "tag": "總經／聯準會",
-      "title": "【即時新聞】輝達(NVDA)等AI概念股遭血洗，11月非農就業爆冷跌破預期，那斯達克重挫逾2%",
-      "source": "CMoney投資網誌",
-      "publishedAt": "12/05 09:51",
-      "link": "https://news.google.com/rss/articles/CBMikAFBVV95cUxPNm50aVJKM1hmaThtbXJvR3lMN3JYYjV4by1xS2thaTI1UzhiV0Y3Q3lNbjdMR2tGLVpLRmI0VDNUWWNObW80WHBBNlFqRTI3MEhpdi1WRnh3djdoQVZyWG9tU1duZnNkbEV1WEJ1U3NmTFBDc3kxNGtXaGdhMDhwS21La2ZCWENYWDd4Vm1Fa1c?oc=5"
-    },
-    {
-      "tag": "台指期／台股",
-      "title": "輝達延交季報重挫7.8%！美股四大指數全收黑、費半崩6.4% 台指期夜盤逆勢翻紅16點",
-      "source": "Yahoo股市",
-      "publishedAt": "12/05 10:37",
-      "link": "https://news.google.com/rss/articles/CBMi1gJBVV95cUxPTWZPR0FNRENDZzR5b2taQzN6MlhwcEI5S2lOQWxURk9BZFhLb1hYWUExMDg1RUQtNjNJc1FONFdpbnJoN2NVN0xhUnZ0WXV6cGF6VENTVzh3T3pySGo1dzdCZE5ualdwQmtTTGFIemxTVmtpUzYyQWtMelVuOXNsV1hUS1hkVFhMWGpLTDlhNVpWd0RjT2RMM19vLW05TEUwQ1RwcEZLVTlMVzFEbDNhczAtNS03cjNzd0licHRqRmphb0Q4UDdiVWNuNUdkNlJpWkYyVU01Z3JlR0U3X1JJNDlVTDdld0F3eUVuNngtMDMwQVBNS19abENUa005a0NHYzVSUWNqcVNSX1N0REZCVnREOUN0bktBQ1BrTVA0ZmZESDJidS1Bc3RSY0xHM3QtWkxzR1FpbXBwZ1ZjSDlMVldCOFJLMnVSLVhQZFpvdHRaOUdOeWc?oc=5"
+      "title": "特斯拉輝達重挫拖累美股 Fed決策前夕市場觀望收黑",
+      "source": "民視財經網",
+      "publishedAt": "12/08 06:38",
+      "link": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE44TmVTUHVLNUZiU2ZXVDNqejRVUTJYUFBOZGZyNThEakNUcTEwdzA0VUltTGVvai1mX1FWblFBbzFTRmoxUnByZVVMcnpWSTFiWnFKYXJQYUU1ZjJzOFpWdnJFb0ZkZw?oc=5"
     },
     {
       "tag": "美股／費半",
-      "title": "AI拖累！美股開盤費半重挫500點輝達摔7％台積電ADR也跌- 財經",
-      "source": "中時新聞網",
-      "publishedAt": "12/04 22:39",
-      "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTFA2VlZWOFJ1VXhzZzJybzVlRUpIYTVXbC1UVElpUm1UZUlTckhXd21hWjhlLTA4TFNKeVRMTk9rRGZyV29SZ0FZa0oybGdvUS1ZenZjNm92RUF5VElQVFRqMGZIQW12VHhIMENucVR3?oc=5"
+      "title": "輝達與特斯拉雙殺拖累大盤！美股費半跌破9000點、台積電ADR重挫4.91％",
+      "source": "Newtalk新聞",
+      "publishedAt": "12/08 07:57",
+      "link": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9BeXBpakRqNXpsOWVtWWItblp4ejZVWVhFNGpBVktac2pGdGE5cTZPcF9DV18tdGpGZk1kUmRHSVFlZGJHbDgtLXdxWkR2WWVDZ3VfelcyaXdZcDA?oc=5"
+    },
+    {
+      "tag": "美股／費半",
+      "title": "台積電ADR挫跌近5% 台指期夜盤下跌377點",
+      "source": "經濟日報",
+      "publishedAt": "12/08 07:28",
+      "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE55RXVtYWhqLVhNbHg4eWN0YlROcVhLUVQtd193dWx3NVJSdWcyNW5WSGtOWnBrZF9JQkJDUERnU3htMDZvTVNBbENQT2hhZ1FydERUMTRfYjNpeGdT0gFiQVVfeXFMTlBJRTh2d3UycEFTMURSX3FucE1ycndIMGJyOW5GNVRMV0tBSVdsOURvNmhaUkhMV1c1eXpjcDRJc1U5bjZlVkcteGFrWDE4Sm9OdXlycVA2a1g2RjB2TTV6cEE?oc=5"
     }
   ]
 }
