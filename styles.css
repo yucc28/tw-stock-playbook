@@ -1205,3 +1205,143 @@ input[type="range"] {
   font-size: 0.9rem;
   line-height: 1.4;
 }
+
+/* 簡報閃卡閱讀器與 SVG 圖解 */
+.flashcard-stage {
+  margin-bottom: 18px;
+}
+
+.lesson-picker {
+  max-width: 240px;
+  font-size: 13px;
+}
+
+.flashcard-meta-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.flashcard-progress {
+  height: 4px;
+  background: var(--sunk);
+  border-radius: 99px;
+  overflow: hidden;
+  margin: 10px 0 16px;
+}
+
+.flashcard-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 180ms ease-out;
+}
+
+.flashcard-slide {
+  min-height: 170px;
+  animation: fadeIn 180ms ease-out;
+}
+
+.metric-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.flash-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.step-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.mini-concept-card,
+.step-card {
+  background: var(--sunk);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+}
+
+.mini-concept-card strong,
+.step-card strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+  color: var(--fg);
+}
+
+.mini-concept-card p,
+.step-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--fg2);
+}
+
+.step-num {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.lesson-svg-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px;
+  margin-bottom: 12px;
+}
+
+.lesson-svg-box svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.flashcard-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line2);
+}
+
+@media (max-width: 640px) {
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+  .lesson-picker {
+    max-width: 100%;
+    width: 100%;
+  }
+  .flashcard-nav .muted-text {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard-progress-fill,
+  .flashcard-slide {
+    transition: none;
+    animation: none;
+  }
+}

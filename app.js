@@ -16,6 +16,8 @@
   let checklistMode = "weeklyCore";
   let showRubric = false;
   let showLessonModalId = "1-1";
+  let lessonSlideIndex = 0;
+  let expandedChapterId = null;
 
   // 壓力測試狀態
   let stressMarketPct = 0;
@@ -1303,115 +1305,199 @@
     );
   }
 
-  /* 頁籤 4：學習地圖（含第一堂內嵌教材與演練） */
+  const LESSON_DIAGRAMS = {
+  "merrill_clock": "<svg viewBox=\"0 0 560 220\" role=\"img\" aria-label=\"美林投資時鐘四象限：復甦買股、過熱原物料、停滯抱現金、衰退買長債\"><rect x=\"10\" y=\"10\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--good)\" stroke-width=\"1.5\"/><text x=\"26\" y=\"40\" fill=\"var(--good)\" font-size=\"15\" font-weight=\"700\">1. 復甦期（成長↑ 通膨↓）</text><text x=\"26\" y=\"66\" fill=\"var(--fg)\" font-size=\"13\">首選：0050 ／ 正二順風布局</text><text x=\"26\" y=\"86\" fill=\"var(--fg2)\" font-size=\"12\">企業獲利修復，估值擴張空間大</text><rect x=\"290\" y=\"10\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"306\" y=\"40\" fill=\"var(--accent)\" font-size=\"15\" font-weight=\"700\">2. 過熱期（成長↑ 通膨↑）★ 目前</text><text x=\"306\" y=\"66\" fill=\"var(--fg)\" font-size=\"13\">首選：原物料 ／ 股市波動放大</text><text x=\"306\" y=\"86\" fill=\"var(--fg2)\" font-size=\"12\">過熱後段禁追正二，嚴守週線</text><rect x=\"290\" y=\"118\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--bad)\" stroke-width=\"1.5\"/><text x=\"306\" y=\"148\" fill=\"var(--bad)\" font-size=\"15\" font-weight=\"700\">3. 停滯通膨（成長↓ 通膨↑）</text><text x=\"306\" y=\"174\" fill=\"var(--fg)\" font-size=\"13\">首選：現金為王、大幅降槓桿</text><text x=\"306\" y=\"194\" fill=\"var(--fg2)\" font-size=\"12\">股債雙殺風險高，保留防守銀彈</text><rect x=\"10\" y=\"118\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--line)\" stroke-width=\"1.5\"/><text x=\"26\" y=\"148\" fill=\"var(--fg)\" font-size=\"15\" font-weight=\"700\">4. 衰退期（成長↓ 通膨↓）</text><text x=\"26\" y=\"174\" fill=\"var(--fg)\" font-size=\"13\">首選：長天期公債、等股市落底</text><text x=\"26\" y=\"194\" fill=\"var(--fg2)\" font-size=\"12\">降息循環啟動，維持率清洗後接回</text></svg>",
+  "candlestick_sr": "<svg viewBox=\"0 0 560 210\" role=\"img\" aria-label=\"K線結構與支撐壓力區間圖解：箱體上緣壓力 42291 至 42655、下緣支撐 40884 至 41118\"><rect x=\"20\" y=\"22\" width=\"520\" height=\"34\" rx=\"6\" fill=\"rgba(217,83,79,0.14)\" stroke=\"var(--bad)\" stroke-dasharray=\"4 3\"/><text x=\"34\" y=\"44\" fill=\"var(--bad)\" font-size=\"13\" font-weight=\"700\">壓力帶 42,291 至 42,655（高檔長黑／長上影賣壓區）</text><rect x=\"20\" y=\"88\" width=\"520\" height=\"34\" rx=\"6\" fill=\"none\" stroke=\"var(--line)\" stroke-dasharray=\"3 3\"/><text x=\"34\" y=\"110\" fill=\"var(--fg2)\" font-size=\"13\">半空中（41,800 附近）：離支撐遠、離壓力近，盈虧比差 → 觀望</text><rect x=\"20\" y=\"152\" width=\"520\" height=\"38\" rx=\"6\" fill=\"rgba(60,179,113,0.14)\" stroke=\"var(--good)\" stroke-dasharray=\"4 3\"/><text x=\"34\" y=\"176\" fill=\"var(--good)\" font-size=\"13\" font-weight=\"700\">支撐帶 40,884 至 41,118（止跌收腳切入，跌破止損）</text></svg>",
+  "macd_zero": "<svg viewBox=\"0 0 560 210\" role=\"img\" aria-label=\"MACD 零軸多空與背離圖解：零軸以上多頭慣性，零軸以下金叉先視為反彈\"><rect x=\"20\" y=\"16\" width=\"520\" height=\"72\" rx=\"8\" fill=\"rgba(60,179,113,0.10)\"/><text x=\"36\" y=\"42\" fill=\"var(--good)\" font-size=\"14\" font-weight=\"700\">DIF &gt; 0（零軸上多頭區）：回檔金叉優先做多；創高 DIF 創低＝頂背離</text><text x=\"36\" y=\"68\" fill=\"var(--fg2)\" font-size=\"13\">核心可順風持有，頂背離時分批降正二槓桿</text><line x1=\"20\" y1=\"104\" x2=\"540\" y2=\"104\" stroke=\"var(--accent)\" stroke-width=\"2.5\"/><text x=\"415\" y=\"98\" fill=\"var(--accent)\" font-size=\"12\" font-weight=\"700\">零軸 DIF = 0 分水嶺</text><rect x=\"20\" y=\"120\" width=\"520\" height=\"74\" rx=\"8\" fill=\"rgba(217,83,79,0.10)\"/><text x=\"36\" y=\"146\" fill=\"var(--bad)\" font-size=\"14\" font-weight=\"700\">DIF &lt; 0（零軸下空頭區）：金叉先視為反彈（現況 DIF -1395）</text><text x=\"36\" y=\"172\" fill=\"var(--fg2)\" font-size=\"13\">核心不因零軸下金叉追正二；衛星須配合關鍵線短打</text></svg>",
+  "rsi_zones": "<svg viewBox=\"0 0 560 200\" role=\"img\" aria-label=\"RSI 牛熊區間圖解：多頭看 40 至 80、空頭看 20 至 60、50 為中軸分水嶺\"><text x=\"20\" y=\"34\" fill=\"var(--good)\" font-size=\"14\" font-weight=\"700\">多頭慣性區間（40 至 80）</text><rect x=\"20\" y=\"46\" width=\"520\" height=\"32\" rx=\"6\" fill=\"var(--sunk)\" stroke=\"var(--line)\"/><rect x=\"200\" y=\"46\" width=\"240\" height=\"32\" rx=\"6\" fill=\"rgba(60,179,113,0.35)\" stroke=\"var(--good)\"/><text x=\"212\" y=\"67\" fill=\"var(--fg)\" font-size=\"13\" font-weight=\"700\">40 支撐 ─── 50 ─── 80 鈍化</text><line x1=\"270\" y1=\"38\" x2=\"270\" y2=\"176\" stroke=\"var(--accent)\" stroke-width=\"2\" stroke-dasharray=\"4 3\"/><text x=\"278\" y=\"106\" fill=\"var(--accent)\" font-size=\"13\" font-weight=\"700\">50 中軸（目前 49.60 測試中）</text><text x=\"20\" y=\"132\" fill=\"var(--bad)\" font-size=\"14\" font-weight=\"700\">空頭慣性區間（20 至 60）</text><rect x=\"20\" y=\"144\" width=\"520\" height=\"32\" rx=\"6\" fill=\"var(--sunk)\" stroke=\"var(--line)\"/><rect x=\"100\" y=\"144\" width=\"220\" height=\"32\" rx=\"6\" fill=\"rgba(217,83,79,0.30)\" stroke=\"var(--bad)\"/><text x=\"112\" y=\"165\" fill=\"var(--fg)\" font-size=\"13\" font-weight=\"700\">20 超賣 ─── 50 ─── 60 壓力</text></svg>",
+  "fibonacci_levels": "<svg viewBox=\"0 0 560 220\" role=\"img\" aria-label=\"斐波那契黃金分割圖解：回檔看 0.382、0.500、0.618，滿足看 1.272 與 1.618\"><line x1=\"30\" y1=\"30\" x2=\"530\" y2=\"30\" stroke=\"var(--accent)\" stroke-width=\"1.5\" stroke-dasharray=\"5 3\"/><text x=\"36\" y=\"24\" fill=\"var(--accent)\" font-size=\"13\" font-weight=\"700\">1.618 / 1.272 波段擴展滿足（短線看早報 R2: 41,998）</text><line x1=\"30\" y1=\"74\" x2=\"530\" y2=\"74\" stroke=\"var(--fg2)\" stroke-width=\"1.5\"/><text x=\"36\" y=\"68\" fill=\"var(--fg)\" font-size=\"13\">0.000 前波高點（突破後轉支撐）</text><line x1=\"30\" y1=\"114\" x2=\"530\" y2=\"114\" stroke=\"var(--good)\" stroke-width=\"1.5\"/><text x=\"36\" y=\"108\" fill=\"var(--good)\" font-size=\"13\" font-weight=\"700\">0.382 強勢回檔支撐</text><line x1=\"30\" y1=\"150\" x2=\"530\" y2=\"150\" stroke=\"var(--good)\" stroke-width=\"1.5\"/><text x=\"36\" y=\"144\" fill=\"var(--good)\" font-size=\"13\" font-weight=\"700\">0.500 多空折衷中值</text><line x1=\"30\" y1=\"188\" x2=\"530\" y2=\"188\" stroke=\"var(--bad)\" stroke-width=\"2\"/><text x=\"36\" y=\"182\" fill=\"var(--bad)\" font-size=\"13\" font-weight=\"700\">0.618 最後防線（帶量跌破＝結構失敗）</text></svg>",
+  "elliott_wave": "<svg viewBox=\"0 0 560 210\" role=\"img\" aria-label=\"艾略特波浪 1 至 5 推升浪與 A-B-C 修正浪結構圖解\"><polyline points=\"24,175 95,120 140,148 255,44 300,82 375,30 430,118 475,78 536,158\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"3\" stroke-linejoin=\"round\"/><text x=\"86\" y=\"110\" fill=\"var(--fg)\" font-size=\"14\" font-weight=\"700\">1</text><text x=\"135\" y=\"168\" fill=\"var(--good)\" font-size=\"14\" font-weight=\"700\">2 (0.5–0.618)</text><text x=\"245\" y=\"34\" fill=\"var(--good)\" font-size=\"14\" font-weight=\"700\">3 主升最長</text><text x=\"295\" y=\"102\" fill=\"var(--fg2)\" font-size=\"14\" font-weight=\"700\">4</text><text x=\"368\" y=\"22\" fill=\"var(--bad)\" font-size=\"14\" font-weight=\"700\">5 背離減槓桿</text><text x=\"424\" y=\"138\" fill=\"var(--bad)\" font-size=\"14\" font-weight=\"700\">A</text><text x=\"468\" y=\"68\" fill=\"var(--bad)\" font-size=\"14\" font-weight=\"700\">B 誘多陷阱</text><text x=\"528\" y=\"178\" fill=\"var(--bad)\" font-size=\"14\" font-weight=\"700\">C</text></svg>",
+  "macro_matrix": "<svg viewBox=\"0 0 560 210\" role=\"img\" aria-label=\"景氣與估值四象限矩陣圖解：目前位於景氣過熱且估值偏貴的象限三\"><rect x=\"16\" y=\"12\" width=\"256\" height=\"86\" rx=\"8\" fill=\"var(--sunk)\" stroke=\"var(--good)\" stroke-width=\"1.8\"/><text x=\"30\" y=\"40\" fill=\"var(--good)\" font-size=\"14\" font-weight=\"700\">象限一：景氣低檔 ＋ 估值便宜</text><text x=\"30\" y=\"68\" fill=\"var(--fg)\" font-size=\"13\">黃金重擊區：積極配置 0050／正二</text><rect x=\"288\" y=\"12\" width=\"256\" height=\"86\" rx=\"8\" fill=\"var(--sunk)\" stroke=\"var(--line)\" stroke-width=\"1.5\"/><text x=\"302\" y=\"40\" fill=\"var(--fg)\" font-size=\"14\" font-weight=\"700\">象限二：景氣擴張 ＋ 估值合理</text><text x=\"302\" y=\"68\" fill=\"var(--fg2)\" font-size=\"13\">順風持有區：沿週線結構抱牢</text><rect x=\"16\" y=\"112\" width=\"256\" height=\"86\" rx=\"8\" fill=\"var(--sunk)\" stroke=\"var(--accent)\" stroke-width=\"2.2\"/><text x=\"30\" y=\"140\" fill=\"var(--accent)\" font-size=\"14\" font-weight=\"700\">象限三：景氣過熱 ＋ 估值偏貴 ★</text><text x=\"30\" y=\"168\" fill=\"var(--fg)\" font-size=\"13\">高檔防守：不追正二、盯緊週 20MA</text><rect x=\"288\" y=\"112\" width=\"256\" height=\"86\" rx=\"8\" fill=\"var(--sunk)\" stroke=\"var(--bad)\" stroke-width=\"1.8\"/><text x=\"302\" y=\"140\" fill=\"var(--bad)\" font-size=\"14\" font-weight=\"700\">象限四：景氣轉弱 ＋ 估值偏貴</text><text x=\"302\" y=\"168\" fill=\"var(--fg)\" font-size=\"13\">逆風防禦：大幅降槓桿、拉高現金</text></svg>",
+  "expectancy_rr": "<svg viewBox=\"0 0 560 190\" role=\"img\" aria-label=\"盈虧比與期望值對比圖解：勝率 40% 配 2.5 倍盈虧比為正期望值，高勝率凹單為負期望值\"><rect x=\"20\" y=\"18\" width=\"520\" height=\"70\" rx=\"8\" fill=\"rgba(60,179,113,0.12)\" stroke=\"var(--good)\"/><text x=\"36\" y=\"46\" fill=\"var(--good)\" font-size=\"14\" font-weight=\"700\">紀律系統型：勝率 40% ｜ 平均賺 +2.5R ／ 嚴守止損 -1.0R</text><text x=\"36\" y=\"72\" fill=\"var(--fg)\" font-size=\"13\">期望值 E = (0.4×2.5) - (0.6×1.0) = +0.40R（長期穩健複利）</text><rect x=\"20\" y=\"104\" width=\"520\" height=\"70\" rx=\"8\" fill=\"rgba(217,83,79,0.12)\" stroke=\"var(--bad)\"/><text x=\"36\" y=\"132\" fill=\"var(--bad)\" font-size=\"14\" font-weight=\"700\">散戶凹單型：勝率 75% ｜ 賺 +0.5R 急跑 ／ 凹單砍 -3.0R</text><text x=\"36\" y=\"158\" fill=\"var(--fg)\" font-size=\"13\">期望值 E = (0.75×0.5) - (0.25×3.0) = -0.375R（越做越虧）</text></svg>"
+};
+
+  /* 頁籤 4：學習地圖（簡報閃卡 ＋ SVG 圖解 ＋ 極簡目錄） */
+  function renderLessonDiagram(key) {
+    const svg = LESSON_DIAGRAMS[key];
+    if (!svg) return null;
+    const box = el("div", { className: "lesson-svg-box" });
+    box.innerHTML = svg;
+    return box;
+  }
+
+  function renderStructuredBullets(sec) {
+    const type = sec.visualType || "cards";
+    if (type === "steps") {
+      return el("div", { className: "step-strip" }, sec.bullets.map((b, idx) => {
+        const parts = b.split(/：|→/);
+        const title = parts.length > 1 ? parts[0] : "步驟 " + (idx + 1);
+        const body = parts.length > 1 ? b.slice(parts[0].length + 1).trim() : b;
+        return el("div", { className: "step-card" }, [
+          el("span", { className: "step-num num", textContent: String(idx + 1).padStart(2, "0") }),
+          el("strong", { textContent: title }),
+          el("p", { textContent: body })
+        ]);
+      }));
+    }
+    const gridClass = type === "compare" ? "compare-grid" : "flash-card-grid";
+    return el("div", { className: gridClass }, sec.bullets.map((b) => {
+      const idx = b.indexOf("：");
+      const hasHead = idx > 0 && idx <= 18;
+      const head = hasHead ? b.slice(0, idx) : "";
+      const body = hasHead ? b.slice(idx + 1).trim() : b;
+      return el("div", { className: "mini-concept-card" }, [
+        head ? el("strong", { textContent: head }) : null,
+        el("p", { textContent: body })
+      ]);
+    }));
+  }
   function renderCurriculum() {
     const root = document.getElementById("panel-curriculum");
     root.innerHTML = "";
+    const allFlat = data.curriculum.flatMap((c) => c.lessons);
+    if (!expandedChapterId) {
+      const firstTodo = data.curriculum.find((ch) => ch.lessons.some((l) => (playbookState.lessonStatus[l.id] || "todo") !== "done"));
+      expandedChapterId = (firstTodo || data.curriculum[0]).id;
+    }
 
     root.appendChild(
       el("div", { className: "hero-head" }, [
         el("h1", { textContent: "台股大盤與指數型 ETF 學習地圖（28 堂）" }),
-        el("p", { textContent: "已將第三、四章改寫為大盤估值、正二波動結構與外資期現貨／融資維持率視角。所有進度、筆記與練習作答皆會同步儲存。" })
+        el("p", { textContent: "閃卡式核心重點＋專屬 SVG 圖解＋實戰演練，所有進度與筆記皆自動同步。" })
       ])
     );
 
     const activeLesson = showLessonModalId && data.lessonsMap ? data.lessonsMap[showLessonModalId] : null;
     if (activeLesson) {
       const les = activeLesson;
-      const answerBox = el("textarea", {
-        rows: "6",
-        placeholder: "在這裡寫下本堂課實戰題作答..."
-      });
-      answerBox.value = playbookState.exerciseAnswers[les.id] || "";
-      answerBox.addEventListener("change", (e) => {
-        playbookState.exerciseAnswers[les.id] = e.target.value;
-        savePlaybook("已儲存 " + les.id + " 作答");
-      });
+      const metaLesson = allFlat.find((x) => x.id === les.id) || {};
+      const totalSlides = 1 + les.sections.length + 1;
+      if (lessonSlideIndex < 0) lessonSlideIndex = 0;
+      if (lessonSlideIndex >= totalSlides) lessonSlideIndex = totalSlides - 1;
+      const curIdx = allFlat.findIndex((x) => x.id === les.id);
+      const prevL = curIdx > 0 ? allFlat[curIdx - 1] : null;
+      const nextL = curIdx >= 0 && curIdx < allFlat.length - 1 ? allFlat[curIdx + 1] : null;
 
-      const rubricDiv = el("div", {
-        className: "stress-box",
-        style: showRubric ? "display:block;" : "display:none;"
-      }, [
-        el("strong", { textContent: "客觀評分標準（滿分 100 分）" }),
-        el("ol", { style: "margin:8px 0 0; padding-left:20px;" }, les.exercise.rubric.map((r) => el("li", { textContent: r })))
-      ]);
+      const lessonSelect = el("select", {
+        "aria-label": "快速切換課程",
+        className: "lesson-picker",
+        onChange: (e) => { showLessonModalId = e.target.value; lessonSlideIndex = 0; showRubric = false; renderCurriculum(); }
+      }, data.curriculum.map((ch) =>
+        el("optgroup", { label: ch.chapterTitle }, ch.lessons.map((l) => {
+          const opt = el("option", { value: l.id, textContent: l.id + " " + l.title });
+          if (l.id === les.id) opt.selected = true;
+          return opt;
+        }))
+      ));
 
-      const lessonKeys = Object.keys(data.lessonsMap || {});
+      const slideLabels = ["核心破題", ...les.sections.map((_, i) => "重點 " + (i + 1)), "實戰演練"];
+      const pct = Math.round(((lessonSlideIndex + 1) / totalSlides) * 100);
+
+      let slideBody = null;
+      if (lessonSlideIndex === 0) {
+        slideBody = el("div", { className: "flashcard-slide" }, [
+          el("div", { className: "quote-box", textContent: "核心破題：" + les.coreQuote }),
+          les.metrics?.length ? el("div", { className: "metric-pills" }, les.metrics.map((m) => el("span", { className: "tag tone-amber num", textContent: m }))) : null,
+          metaLesson.painPoint ? el("div", { className: "mini-concept-card", style: "margin-top:12px;" }, [
+            el("strong", { textContent: "解決的實戰痛點" }),
+            el("p", { textContent: metaLesson.painPoint })
+          ]) : null
+        ]);
+      } else if (lessonSlideIndex <= les.sections.length) {
+        const sec = les.sections[lessonSlideIndex - 1];
+        slideBody = el("div", { className: "flashcard-slide" }, [
+          el("h3", { style: "margin:0 0 12px;", textContent: sec.heading }),
+          sec.diagramKey ? renderLessonDiagram(sec.diagramKey) : null,
+          renderStructuredBullets(sec)
+        ]);
+      } else {
+        const answerBox = el("textarea", { rows: "4", placeholder: "在這裡寫下本堂課實戰題作答..." });
+        answerBox.value = playbookState.exerciseAnswers[les.id] || "";
+        answerBox.addEventListener("change", (e) => {
+          playbookState.exerciseAnswers[les.id] = e.target.value;
+          savePlaybook("已儲存 " + les.id + " 作答");
+        });
+
+        const noteBox = el("textarea", { rows: "2", placeholder: "寫下本堂心得或疑問..." });
+        noteBox.value = playbookState.lessonNotes[les.id] || "";
+        noteBox.addEventListener("change", (e) => {
+          playbookState.lessonNotes[les.id] = e.target.value;
+          savePlaybook("已儲存 " + les.id + " 筆記");
+        });
+
+        const rubricDiv = el("div", {
+          className: "stress-box",
+          style: showRubric ? "display:block;" : "display:none;"
+        }, [
+          el("strong", { textContent: "客觀評分標準（滿分 100 分）" }),
+          el("ol", { style: "margin:8px 0 0; padding-left:20px;" }, les.exercise.rubric.map((r) => el("li", { textContent: r })))
+        ]);
+
+        const isDone = playbookState.lessonStatus[les.id] === "done";
+        slideBody = el("div", { className: "flashcard-slide" }, [
+          el("h3", { style: "margin:0 0 8px;", textContent: "實戰演練題" }),
+          el("p", { style: "white-space:pre-line; margin:0 0 10px;", textContent: les.exercise.prompt }),
+          answerBox,
+          el("div", { className: "lesson-actions", style: "margin:10px 0 14px;" }, [
+            el("button", { className: "btn sm", type: "button", textContent: "儲存作答", onClick: () => { playbookState.exerciseAnswers[les.id] = answerBox.value; savePlaybook("已儲存 " + les.id + " 實戰作答"); } }),
+            el("button", { className: "btn ghost sm", type: "button", textContent: showRubric ? "隱藏評分標準" : "顯示評分標準", onClick: () => { showRubric = !showRubric; renderCurriculum(); } }),
+            el("button", { className: "btn ghost sm", type: "button", textContent: "複製作答", onClick: () => {
+              const payload = "【" + les.title + " 實戰作答】\n" + (answerBox.value.trim() || "（尚未填寫）");
+              if (navigator.clipboard?.writeText) navigator.clipboard.writeText(payload).then(() => showToast("已複製到剪貼簿"));
+            }}),
+            el("button", { className: "btn sm " + (isDone ? "ghost" : ""), type: "button", textContent: isDone ? "已完成 ✓" : "標記為已完成", onClick: () => {
+              playbookState.lessonStatus[les.id] = isDone ? "doing" : "done";
+              savePlaybook("已更新 " + les.id + " 狀態");
+              renderCurriculum();
+            }})
+          ]),
+          rubricDiv,
+          el("h4", { style: "margin:14px 0 6px; font-size:14px;", textContent: "本堂心得筆記" }),
+          noteBox,
+          el("div", { className: "lesson-actions", style: "margin-top:8px;" }, [
+            el("button", { className: "btn ghost sm", type: "button", textContent: "儲存筆記", onClick: () => { playbookState.lessonNotes[les.id] = noteBox.value; savePlaybook("已儲存 " + les.id + " 筆記"); } })
+          ])
+        ]);
+      }
       root.appendChild(
-        el("div", { className: "card", id: "lesson-reader-box" }, [
-          el("div", { className: "signal-head", style: "flex-wrap:wrap;" }, [
+        el("div", { className: "card flashcard-stage", id: "lesson-reader-box" }, [
+          el("div", { className: "signal-head", style: "flex-wrap:wrap; gap:10px;" }, [
             el("h2", { style: "margin:0;", textContent: les.title }),
             el("div", { className: "lesson-actions" }, [
-              ...lessonKeys.map((k) =>
-                el("button", {
-                  className: "btn sm " + (k === les.id ? "" : "ghost"),
-                  type: "button",
-                  textContent: k,
-                  onClick: () => { showLessonModalId = k; showRubric = false; renderCurriculum(); }
-                })
-              ),
-              el("button", {
-                className: "btn ghost sm",
-                type: "button",
-                textContent: "收合教材",
-                onClick: () => { showLessonModalId = null; renderCurriculum(); }
-              })
+              lessonSelect,
+              el("button", { className: "btn ghost sm", type: "button", disabled: !prevL ? "" : null, textContent: "上一堂", onClick: () => { if (prevL) { showLessonModalId = prevL.id; lessonSlideIndex = 0; showRubric = false; renderCurriculum(); } } }),
+              el("button", { className: "btn ghost sm", type: "button", disabled: !nextL ? "" : null, textContent: "下一堂", onClick: () => { if (nextL) { showLessonModalId = nextL.id; lessonSlideIndex = 0; showRubric = false; renderCurriculum(); } } }),
+              el("button", { className: "btn ghost sm", type: "button", textContent: "收合", onClick: () => { showLessonModalId = null; renderCurriculum(); } })
             ])
           ]),
-          el("div", { className: "quote-box", textContent: "核心破題：" + les.coreQuote }),
-          ...les.sections.flatMap((sec) => [
-            el("h3", { style: "margin:14px 0 6px;", textContent: sec.heading }),
-            el("ul", { style: "margin:0; padding-left:20px;" }, sec.bullets.map((b) => el("li", { textContent: b })))
+          el("div", { className: "flashcard-meta-bar" }, [
+            el("div", { className: "lesson-actions" }, slideLabels.map((lbl, idx) =>
+              el("button", { className: "btn sm " + (idx === lessonSlideIndex ? "" : "ghost"), type: "button", textContent: lbl, onClick: () => { lessonSlideIndex = idx; renderCurriculum(); } })
+            )),
+            el("span", { className: "tag tone-blue num", textContent: (lessonSlideIndex + 1) + " / " + totalSlides })
           ]),
-          el("h3", { style: "margin:18px 0 6px;", textContent: "實戰演練題" }),
-          el("p", { style: "white-space:pre-line;", textContent: les.exercise.prompt }),
-          answerBox,
-          el("div", { className: "lesson-actions", style: "margin-top:10px;" }, [
-            el("button", {
-              className: "btn sm",
-              type: "button",
-              textContent: "儲存作答",
-              onClick: () => {
-                playbookState.exerciseAnswers[les.id] = answerBox.value;
-                savePlaybook("已儲存 " + les.id + " 實戰作答");
-              }
-            }),
-            el("button", {
-              className: "btn ghost sm",
-              type: "button",
-              textContent: showRubric ? "隱藏評分標準" : "顯示客觀評分標準",
-              onClick: () => { showRubric = !showRubric; renderCurriculum(); }
-            }),
-            el("button", {
-              className: "btn ghost sm",
-              type: "button",
-              textContent: "複製作答回對話批改",
-              onClick: () => {
-                const payload = "【" + les.title + " 實戰作答】\n" + (answerBox.value.trim() || "（尚未填寫）");
-                if (navigator.clipboard?.writeText) {
-                  navigator.clipboard.writeText(payload).then(() => showToast("已複製到剪貼簿"));
-                }
-              }
-            })
+          el("div", { className: "flashcard-progress" }, [
+            el("div", { className: "flashcard-progress-fill", style: "width:" + pct + "%;" })
           ]),
-          rubricDiv
+          slideBody,
+          el("div", { className: "flashcard-nav" }, [
+            el("button", { className: "btn ghost sm", type: "button", disabled: lessonSlideIndex === 0 ? "" : null, textContent: "← 上一張", onClick: () => { if (lessonSlideIndex > 0) { lessonSlideIndex--; renderCurriculum(); } } }),
+            el("span", { className: "muted-text", textContent: "支援鍵盤 ← / → 翻頁" }),
+            el("button", { className: "btn sm", type: "button", disabled: lessonSlideIndex >= totalSlides - 1 ? "" : null, textContent: "下一張 →", onClick: () => { if (lessonSlideIndex < totalSlides - 1) { lessonSlideIndex++; renderCurriculum(); } } })
+          ])
         ])
       );
     }
 
     data.curriculum.forEach((chapter) => {
       const doneInCh = chapter.lessons.filter((l) => playbookState.lessonStatus[l.id] === "done").length;
-      const listEl = el("div", { className: "lesson-list" });
+      const isExpanded = expandedChapterId === chapter.id;
+      const listEl = el("div", { className: "lesson-list", style: isExpanded ? "display:block;" : "display:none;" });
       const header = el("div", {
         className: "chapter-header",
-        onClick: () => {
-          listEl.style.display = listEl.style.display === "none" ? "block" : "none";
-        }
+        onClick: () => { expandedChapterId = isExpanded ? "__none__" : chapter.id; renderCurriculum(); }
       }, [
-        el("div", null, [
-          el("h3", { textContent: chapter.chapterTitle }),
-          el("p", { textContent: chapter.coreThesis })
-        ]),
+        el("div", null, [el("h3", { textContent: chapter.chapterTitle }), el("p", { textContent: chapter.coreThesis })]),
         el("span", { className: "tag tone-blue num", textContent: doneInCh + " / " + chapter.lessons.length + " 完成" })
       ]);
 
@@ -1419,41 +1505,26 @@
         const st = playbookState.lessonStatus[lesson.id] || "todo";
         const sel = el("select", {
           "aria-label": lesson.title + " 狀態",
-          onChange: (e) => {
-            playbookState.lessonStatus[lesson.id] = e.target.value;
-            savePlaybook("已更新 " + lesson.id + " 狀態");
-            renderCurriculum();
-          }
+          onChange: (e) => { playbookState.lessonStatus[lesson.id] = e.target.value; savePlaybook("已更新 " + lesson.id + " 狀態"); renderCurriculum(); }
         }, [
           el("option", { value: "todo", textContent: "待上課" }),
           el("option", { value: "doing", textContent: "學習中" }),
           el("option", { value: "done", textContent: "已完成" })
         ]);
         sel.value = st;
-
         const actions = [sel];
         if (lesson.hasContent) {
-          actions.push(
-            el("button", {
-              className: "btn sm",
-              type: "button",
-              textContent: showLessonModalId === lesson.id ? "教材已展開" : "展開教材與演練",
-              onClick: () => {
-                showLessonModalId = lesson.id;
-                renderCurriculum();
-                document.getElementById("lesson-reader-box")?.scrollIntoView({ behavior: "smooth" });
-              }
-            })
-          );
+          actions.push(el("button", {
+            className: "btn sm",
+            type: "button",
+            textContent: showLessonModalId === lesson.id ? "閱讀中" : "進入閃卡",
+            onClick: () => {
+              showLessonModalId = lesson.id; lessonSlideIndex = 0; showRubric = false; expandedChapterId = chapter.id;
+              renderCurriculum();
+              document.getElementById("lesson-reader-box")?.scrollIntoView({ behavior: "smooth" });
+            }
+          }));
         }
-
-        const note = el("textarea", { rows: "2", placeholder: "寫下本堂心得或疑問..." });
-        note.value = playbookState.lessonNotes[lesson.id] || "";
-        note.addEventListener("change", (e) => {
-          playbookState.lessonNotes[lesson.id] = e.target.value;
-          savePlaybook("已儲存 " + lesson.id + " 筆記");
-        });
-
         listEl.appendChild(
           el("div", { className: "lesson-row" }, [
             el("div", { className: "lesson-top" }, [
@@ -1464,16 +1535,13 @@
               ]),
               el("div", { className: "lesson-actions" }, actions)
             ]),
-            el("p", { className: "muted-text", style: "margin:6px 0 8px;", textContent: "核心破題：" + lesson.thesis + "｜解決痛點：" + lesson.painPoint }),
-            note
+            el("p", { className: "muted-text", style: "margin:4px 0 0;", textContent: lesson.thesis })
           ])
         );
       });
-
       root.appendChild(el("div", { className: "chapter-block" }, [header, listEl]));
     });
   }
-
   /* 頁籤 5：復盤日誌與備份 */
   function renderChecklist() {
     const root = document.getElementById("panel-checklist");
@@ -1657,6 +1725,24 @@
         localStorage.setItem(THEME_KEY, next);
       } catch (e) {}
       showToast(next === "dark" ? "已切換為金融終端深色模式" : "已切換為筆記本淺色模式");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const activeTag = document.activeElement?.tagName;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(activeTag)) return;
+      const panel = document.getElementById("panel-curriculum");
+      if (!panel || !panel.classList.contains("active") || !showLessonModalId) return;
+      const les = data.lessonsMap?.[showLessonModalId];
+      if (!les) return;
+      const totalSlides = 1 + les.sections.length + 1;
+      if (e.key === "ArrowLeft" && lessonSlideIndex > 0) {
+        lessonSlideIndex--;
+        renderCurriculum();
+      } else if (e.key === "ArrowRight" && lessonSlideIndex < totalSlides - 1) {
+        lessonSlideIndex++;
+        renderCurriculum();
+      }
     });
   }
 
