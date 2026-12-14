@@ -1,5 +1,13 @@
 [
   {
+    "tradeDate": "2026-12-15",
+    "generatedAt": "2026-12-15 05:48:52 TST",
+    "headline": "台指期夜盤收 36,630（-474 / -1.28%） ｜ 費半 -3.07%",
+    "keyLine": 36981,
+    "anchorClose": 36630.0,
+    "pdfPath": "reports/daily/2026-12-15.pdf"
+  },
+  {
     "tradeDate": "2026-12-12",
     "generatedAt": "2026-12-12 05:48:48 TST",
     "headline": "台指期夜盤收 37,301（+779 / +2.13%） ｜ 費半 +4.24%",
