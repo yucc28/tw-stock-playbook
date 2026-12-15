@@ -1,21 +1,21 @@
 window.TW_DAILY_BRIEF = {
-  "generatedAt": "2026-12-16 00:00:45 TST",
+  "generatedAt": "2026-12-16 05:48:45 TST",
   "tradeDate": "2026-12-16",
-  "headline": "台指期夜盤收 35,914（-70 / -0.19%） ｜ 費半 +0.75%",
+  "headline": "台指期夜盤收 35,788（-196 / -0.54%） ｜ 費半 -0.52%",
   "anchorLabel": "臺指期126夜盤",
-  "anchorClose": 35914.0,
-  "keyLine": 36031,
+  "anchorClose": 35788.0,
+  "keyLine": 35989,
   "keyLineNote": "站上看多、跌破看空，今日先看這條線守不守得住",
   "supports": [
-    34895,
-    35313,
+    34811,
+    35271,
     35442,
-    35613
+    35529
   ],
   "pressures": [
-    36331,
-    36749,
-    37049,
+    36247,
+    36707,
+    36965,
     38067,
     38198,
     39049,
@@ -24,21 +24,21 @@ window.TW_DAILY_BRIEF = {
     40992,
     42655
   ],
-  "firstTargetUp": 36749,
-  "firstTargetDown": 35313,
+  "firstTargetUp": 36707,
+  "firstTargetDown": 35271,
   "taifexNight": {
     "symbolId": "TXFL6-M",
     "name": "臺指期126",
     "open": 36034.0,
     "high": 36448.0,
     "low": 35730.0,
-    "close": 35914.0,
+    "close": 35788.0,
     "ref": 35984.0,
-    "diff": -70.0,
-    "diffRate": -0.19,
-    "volume": 25082,
+    "diff": -196.0,
+    "diffRate": -0.54,
+    "volume": 31316,
     "date": "20261215",
-    "time": "000045"
+    "time": "045959"
   },
   "taifexDay": {
     "symbolId": "TXF-S",
@@ -75,33 +75,33 @@ window.TW_DAILY_BRIEF = {
     {
       "symbol": "^SOX",
       "label": "費城半導體",
-      "price": 8952.55,
-      "change": 66.47,
-      "changePct": 0.75,
+      "price": 8840.19,
+      "change": -45.89,
+      "changePct": -0.52,
       "date": "2026-12-15"
     },
     {
       "symbol": "^IXIC",
       "label": "那斯達克",
-      "price": 23303.15,
-      "change": -5.6,
-      "changePct": -0.02,
+      "price": 23106.43,
+      "change": -202.32,
+      "changePct": -0.87,
       "date": "2026-12-15"
     },
     {
       "symbol": "^GSPC",
       "label": "標普 500",
-      "price": 6948.59,
-      "change": -35.99,
-      "changePct": -0.52,
+      "price": 6893.46,
+      "change": -91.12,
+      "changePct": -1.3,
       "date": "2026-12-15"
     },
     {
       "symbol": "TSM",
       "label": "台積電 ADR",
-      "price": 318.72,
-      "change": -4.48,
-      "changePct": -1.39,
+      "price": 317.41,
+      "change": -5.79,
+      "changePct": -1.79,
       "date": "2026-12-15"
     },
     {
@@ -109,7 +109,7 @@ window.TW_DAILY_BRIEF = {
       "label": "美元兌台幣",
       "price": 33.09,
       "change": 0.05,
-      "changePct": 0.15,
+      "changePct": 0.14,
       "date": "2026-12-15"
     }
   ],
@@ -125,14 +125,14 @@ window.TW_DAILY_BRIEF = {
     }
   ],
   "summary": {
-    "mode": "rule",
+    "mode": "gemini",
     "catalysts": [
-      "隔夜半導體與夜盤：費半 +0.75%、台積電 ADR -1.39%，台指期夜盤收 35,914（-0.19%），開盤預計位於關鍵線下方震盪觀察。",
-      "波段與動能結構：大盤位於月線與季線下方整理，RSI(14) 為 37.31（空方弱勢區 (30 至 50)），MACD 呈現零軸下偏空整理。",
-      "事件與新聞催化：最近焦點為 今日（12/16）台指期與選擇權月結算；隔夜焦點新聞追蹤【Yahoo股市】快訊／甲骨文領軍科技股回彈！費半強漲2％、台積電ADR翻紅 台指期夜盤站上36000大關。"
+      "美股科技股與費城半導體收黑，標普500下跌91.12點，台積電ADR走弱收在317.41美元，臺指期夜盤收在35788.0點、下跌196.0點。",
+      "台股技術結構方面，加權指數收在37028.17點，RSI14處於37.31的空方弱勢區，MACD在零軸下偏空整理，5日線位於38066.56點。",
+      "今日重要事件為台指期與選擇權月結算，市場面臨壓低或拉高結算波動放大的情境。"
     ],
-    "coreReminder": "核心倉（0050／00685L）：因 今日 將面臨「台指期與選擇權月結算」，維持既定週線部位與整戶維持率緩衝，不在數據公布前追高加槓桿。",
-    "satelliteReminder": "衛星倉（短線）：早盤緊盯關鍵線 36,031，站穩往第一關滿足點 36,749 推演；跌破且無力站回則看支撐 35,613 嚴守停損。"
+    "coreReminder": "面對加權指數處於空方弱勢區與月結算行情，0050與00685L核心長線倉應保持紀律配置，無須隨夜盤短線波動盲目殺跌。",
+    "satelliteReminder": "衛星短線操作關鍵線在35989點，若盤中未能站穩此線應留意 nearestSupport 35529點支撐，上方第一目標點位看 firstTargetUp 36707點，今日月結算宜降低槓桿應對波動。"
   },
   "news": [
     {
