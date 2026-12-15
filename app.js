@@ -1333,7 +1333,7 @@
         const title = parts.length > 1 ? parts[0] : "步驟 " + (idx + 1);
         const body = parts.length > 1 ? b.slice(parts[0].length + 1).trim() : b;
         return el("div", { className: "step-card" }, [
-          el("span", { className: "step-num num", textContent: String(idx + 1).padStart(2, "0") }),
+          el("span", { className: "step-num num", textContent: "步驟 " + (idx + 1) }),
           el("strong", { textContent: title }),
           el("p", { textContent: body })
         ]);
@@ -1397,7 +1397,7 @@
       if (lessonSlideIndex === 0) {
         slideBody = el("div", { className: "flashcard-slide" }, [
           el("div", { className: "quote-box", textContent: "核心破題：" + les.coreQuote }),
-          les.metrics?.length ? el("div", { className: "metric-pills" }, les.metrics.map((m) => el("span", { className: "tag tone-amber num", textContent: m }))) : null,
+          les.metrics?.length ? el("div", { className: "metric-line num" }, les.metrics.map((m) => el("span", { textContent: m }))) : null,
           metaLesson.painPoint ? el("div", { className: "mini-concept-card", style: "margin-top:12px;" }, [
             el("strong", { textContent: "解決的實戰痛點" }),
             el("p", { textContent: metaLesson.painPoint })
@@ -1460,7 +1460,7 @@
         ]);
       }
       root.appendChild(
-        el("div", { className: "card flashcard-stage", id: "lesson-reader-box" }, [
+        el("div", { className: "flashcard-stage", id: "lesson-reader-box" }, [
           el("div", { className: "signal-head", style: "flex-wrap:wrap; gap:10px;" }, [
             el("h2", { style: "margin:0;", textContent: les.title }),
             el("div", { className: "lesson-actions" }, [
@@ -1471,10 +1471,10 @@
             ])
           ]),
           el("div", { className: "flashcard-meta-bar" }, [
-            el("div", { className: "lesson-actions" }, slideLabels.map((lbl, idx) =>
-              el("button", { className: "btn sm " + (idx === lessonSlideIndex ? "" : "ghost"), type: "button", textContent: lbl, onClick: () => { lessonSlideIndex = idx; renderCurriculum(); } })
+            el("div", { className: "slide-segmented", role: "tablist", "aria-label": "閃卡分頁" }, slideLabels.map((lbl, idx) =>
+              el("button", { className: "slide-tab" + (idx === lessonSlideIndex ? " active" : ""), type: "button", role: "tab", "aria-selected": idx === lessonSlideIndex ? "true" : "false", textContent: lbl, onClick: () => { lessonSlideIndex = idx; renderCurriculum(); } })
             )),
-            el("span", { className: "tag tone-blue num", textContent: (lessonSlideIndex + 1) + " / " + totalSlides })
+            el("span", { className: "slide-counter num", textContent: (lessonSlideIndex + 1) + " / " + totalSlides })
           ]),
           el("div", { className: "flashcard-progress" }, [
             el("div", { className: "flashcard-progress-fill", style: "width:" + pct + "%;" })
@@ -1531,7 +1531,7 @@
               el("div", { className: "lesson-title-wrap" }, [
                 el("span", { className: "num", style: "font-weight:700; color:var(--accent);", textContent: lesson.id }),
                 el("strong", { textContent: lesson.title }),
-                el("span", { className: "tag tone-blue", textContent: lesson.dimension })
+                el("span", { className: "lesson-dim-text", textContent: "· " + lesson.dimension })
               ]),
               el("div", { className: "lesson-actions" }, actions)
             ]),
@@ -1800,6 +1800,15 @@
   }
 
   setupEvents();
+  try {
+    const qp = new URLSearchParams(location.search);
+    const qTab = qp.get("tab");
+    const qLesson = qp.get("lesson");
+    const qSlide = qp.get("slide");
+    if (qLesson && data.lessonsMap?.[qLesson]) showLessonModalId = qLesson;
+    if (qSlide !== null && !Number.isNaN(Number(qSlide))) lessonSlideIndex = Number(qSlide);
+    if (qTab && document.getElementById("panel-" + qTab)) switchTab(qTab);
+  } catch (e) {}
   renderAll();
   refreshLatestBrief();
   initFirebase();
