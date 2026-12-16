@@ -1,73 +1,74 @@
 window.TW_DAILY_BRIEF = {
-  "generatedAt": "2026-12-16 05:48:45 TST",
-  "tradeDate": "2026-12-16",
-  "headline": "台指期夜盤收 35,788（-196 / -0.54%） ｜ 費半 -0.52%",
-  "anchorLabel": "臺指期126夜盤",
-  "anchorClose": 35788.0,
-  "keyLine": 35989,
+  "generatedAt": "2026-12-17 05:48:49 TST",
+  "tradeDate": "2026-12-17",
+  "headline": "台指期夜盤收 37,849（+935 / +2.53%） ｜ 費半 +5.99%",
+  "anchorLabel": "臺指期017夜盤",
+  "anchorClose": 37849.0,
+  "keyLine": 37507,
   "keyLineNote": "站上看多、跌破看空，今日先看這條線守不守得住",
   "supports": [
-    34811,
-    35271,
     35442,
-    35529
+    36006,
+    36392,
+    37121,
+    37492
   ],
   "pressures": [
-    36247,
-    36707,
-    36965,
-    38067,
     38198,
-    39049,
-    39224,
+    38622,
+    39024,
+    39351,
     39900,
     40992,
-    42655
+    42655,
+    42706,
+    43711,
+    44420
   ],
-  "firstTargetUp": 36707,
-  "firstTargetDown": 35271,
+  "firstTargetUp": 38622,
+  "firstTargetDown": 36392,
   "taifexNight": {
-    "symbolId": "TXFL6-M",
-    "name": "臺指期126",
-    "open": 36034.0,
-    "high": 36448.0,
-    "low": 35730.0,
-    "close": 35788.0,
-    "ref": 35984.0,
-    "diff": -196.0,
-    "diffRate": -0.54,
-    "volume": 31316,
-    "date": "20261215",
+    "symbolId": "TXFA7-M",
+    "name": "臺指期017",
+    "open": 36896.0,
+    "high": 37894.0,
+    "low": 36779.0,
+    "close": 37849.0,
+    "ref": 36914.0,
+    "diff": 935.0,
+    "diffRate": 2.53,
+    "volume": 41066,
+    "date": "20261216",
     "time": "045959"
   },
   "taifexDay": {
     "symbolId": "TXF-S",
     "name": "臺指現貨",
-    "open": 36560.97,
-    "high": 36694.53,
-    "low": 35980.87,
-    "close": 36102.06,
-    "ref": 37028.17,
-    "diff": -926.11,
-    "diffRate": -2.5,
+    "open": 35875.92,
+    "high": 36947.41,
+    "low": 34850.25,
+    "close": 36866.52,
+    "ref": 36102.06,
+    "diff": 764.46,
+    "diffRate": 2.12,
     "volume": 0,
-    "date": "20261215",
-    "time": "133315"
+    "date": "20261216",
+    "time": "133325"
   },
   "twii": {
-    "price": 37028.17,
-    "change": 213.78,
-    "changePct": 0.58,
-    "date": "2026-12-14",
-    "ma5": 38066.56,
-    "ma20": 39223.7,
-    "ma60": 43867.62,
-    "rsi14": 37.31,
+    "price": 36102.06,
+    "change": -926.11,
+    "changePct": -2.5,
+    "date": "2026-12-15",
+    "ma5": 37491.61,
+    "ma20": 39024.2,
+    "ma60": 43710.79,
+    "rsi14": 34.81,
     "rsiNote": "空方弱勢區 (30 至 50)",
     "macd": {
-      "dif": -1296.14,
-      "dea": -1190.72,
-      "hist": -105.42,
+      "dif": -1431.82,
+      "dea": -1243.12,
+      "hist": -188.7,
       "status": "零軸下偏空整理"
     }
   },
@@ -75,100 +76,90 @@ window.TW_DAILY_BRIEF = {
     {
       "symbol": "^SOX",
       "label": "費城半導體",
-      "price": 8840.19,
-      "change": -45.89,
-      "changePct": -0.52,
-      "date": "2026-12-15"
+      "price": 9369.93,
+      "change": 529.74,
+      "changePct": 5.99,
+      "date": "2026-12-16"
     },
     {
       "symbol": "^IXIC",
       "label": "那斯達克",
-      "price": 23106.43,
-      "change": -202.32,
-      "changePct": -0.87,
-      "date": "2026-12-15"
+      "price": 23448.5,
+      "change": 342.07,
+      "changePct": 1.48,
+      "date": "2026-12-16"
     },
     {
       "symbol": "^GSPC",
       "label": "標普 500",
-      "price": 6893.46,
-      "change": -91.12,
-      "changePct": -1.3,
-      "date": "2026-12-15"
+      "price": 6974.08,
+      "change": 80.62,
+      "changePct": 1.17,
+      "date": "2026-12-16"
     },
     {
       "symbol": "TSM",
       "label": "台積電 ADR",
-      "price": 317.41,
-      "change": -5.79,
-      "changePct": -1.79,
-      "date": "2026-12-15"
+      "price": 333.4,
+      "change": 15.99,
+      "changePct": 5.04,
+      "date": "2026-12-16"
     },
     {
       "symbol": "TWD=X",
       "label": "美元兌台幣",
-      "price": 33.09,
+      "price": 33.11,
       "change": 0.05,
-      "changePct": 0.14,
-      "date": "2026-12-15"
+      "changePct": 0.16,
+      "date": "2026-12-16"
     }
   ],
-  "upcomingEvents": [
-    {
-      "date": "2026-12-16",
-      "dateLabel": "12/16",
-      "daysLeft": 0,
-      "countdown": "今日",
-      "title": "台指期與選擇權月結算",
-      "impact": "high",
-      "note": "壓低或拉高結算波動放大，衛星短線降低槓桿"
-    }
-  ],
+  "upcomingEvents": [],
   "summary": {
     "mode": "gemini",
     "catalysts": [
-      "美股科技股與費城半導體收黑，標普500下跌91.12點，台積電ADR走弱收在317.41美元，臺指期夜盤收在35788.0點、下跌196.0點。",
-      "台股技術結構方面，加權指數收在37028.17點，RSI14處於37.31的空方弱勢區，MACD在零軸下偏空整理，5日線位於38066.56點。",
-      "今日重要事件為台指期與選擇權月結算，市場面臨壓低或拉高結算波動放大的情境。"
+      "美股四大指數開高，費城半導體大漲 5.99％，台積電 ADR 飆漲 5.04％，帶動臺指期017夜盤收在 37849.0 點，大漲 935.0 點。",
+      "台股加權指數前交易日收在 36102.06 點，跌幅 2.5％，RSI14 位於 34.81 的空方弱勢區，MACD 處於零軸下偏空整理結構。",
+      "市場新聞指出台積電 ADR 飆漲與 AI 族群獲青睞，激勵臺指期夜盤強勢反彈站上 37K 大關。"
     ],
-    "coreReminder": "面對加權指數處於空方弱勢區與月結算行情，0050與00685L核心長線倉應保持紀律配置，無須隨夜盤短線波動盲目殺跌。",
-    "satelliteReminder": "衛星短線操作關鍵線在35989點，若盤中未能站穩此線應留意 nearestSupport 35529點支撐，上方第一目標點位看 firstTargetUp 36707點，今日月結算宜降低槓桿應對波動。"
+    "coreReminder": "面對加權指數處於零軸下偏空整理與空方弱勢區，0050 與 00685L 核心長線倉應保持紀律，等待技術結構止穩再行積極布局。",
+    "satelliteReminder": "衛星短線操作應密切關注關鍵線 37507 點，若逢回守穩nearestSupport 37492 點，上方第一目標點位看至 firstTargetUp 38622 點。"
   },
   "news": [
     {
       "tag": "美股／費半",
-      "title": "快訊／甲骨文領軍科技股回彈！費半強漲2％、台積電ADR翻紅 台指期夜盤站上36000大關",
+      "title": "快訊／台積電ADR飆漲5.4%！美股四大指數開高、輝達強漲3.8% 台指期夜盤一度衝上37500點",
       "source": "Yahoo股市",
-      "publishedAt": "12/15 22:58",
-      "link": "https://news.google.com/rss/articles/CBMi1ANBVV95cUxOaEJORUE0azlPNDNFX1luODg1Tk1JMXZ0N1E1LTNQQUNNTHZKOU9pb1FlR2ZNOGhSYnJTLUNROS1YbHpOUmZ2MmxWYmpPWFMwbUdTTGw2Z1gzS1d1cURDS3V2T2pwOFNVQmZsWkFvcDk4ZnA2emVXMlhhNFVrQmpWSVR6N2NYWW9kSlpBQjdsbXd2bW94VWRZTnFXZm5FNms3UjFyVGF0S3lsTkZsLWUzaVVCMFI0b1R5cXhFbzZSSG9BN2h4SXBFaFZ4djBqMHVvSXpBZ3pmSnJtVk91VW5sWU9IVUNRcXR6clA2X1hyLUxsUnRVVWJ6bVF0R2hVMkdSYkEtVlNSazRJNWxSZ2JvMnllai05QU1Edll1Vl9UM0tWd0VCeDhEQV9SaEdlUXNWMHhuNTZjRVJDT2FrYW43MkQybWZzWEo4YUNXQ2RNajNYTXRLNElsa1N1c3pxUmlpWkdpTl8zWm45dEdQZTF2NUUxWVYybWd5OWc2UC1KT2lSZ3o1S21BdG9UWjI3Nm1tOGJzM0loSXNuelVBVUJpaU5nVVhkWHBJQ24tUFFGYjl0RWRfTXNTUW9RZE9pdHFrM3pqc0Rhcm4wamRhcWJsM3VyRG0?oc=5"
+      "publishedAt": "12/16 22:59",
+      "link": "https://news.google.com/rss/articles/CBMizAJBVV95cUxONURCaDJZa1RQejZMY2dEVmFLZzJDUW5TTWVycmc5WXRIcnFJY3plM3hoSG85OXFCeUtWNXBhSjljZ2ZrZlpxT1FSY2hMVHhTMzItdklpaGd2X1RkbXBNazFTUk9XU2Nla1M3c0k5VmtlNThWWFpkWEJ6TTc0VUFGemQzYU5oS1otSVlSLW9wZ0k1ZExpalFSYXpiUEpUaFVsWjFYeXFYcVBrRW1lR3M2ZHNQN0Z2SzM4dndhNW02NTlvNXV4czQ2N3Ayai1qZGlqWVR2TjRXak82RktkVGtJSzR6dkx6V1Y2NUtSX1lJZGpFMVotVy1vMUtqY0RIOTN5bVVIZTJmck9HaUJjcUpnLXZXUVlxV0NoWFNTTFk2dDdLQzJEUXFWRFlfM096ckNlY2dXRW53MHVaTDRjdUp1LVpscl84bXc2Y0FNMA?oc=5"
     },
     {
       "tag": "台指期／台股",
-      "title": "美股收黑費半重挫3.07%，台積電ADR走弱、台指期夜盤跌474點-財經焦點情報站",
-      "source": "CMoney投資網誌",
-      "publishedAt": "12/15 07:20",
-      "link": "https://news.google.com/rss/articles/CBMiggFBVV95cUxQS0U5c1RvY1FsM1B6Z3BCOXNxOTQ5Z1JTOEhTUmtRX3g2dEx0RGRnRmZ3amNpSGRtc3h3SE55bUYxOG1zbkxad2d5Wk92R1dvVk9FdUxaUGF0T3R3ZUs0ampVOE5EbGNMbkh0U3ZITGhDRlRCcjZwWUhvMFRfZzVWY053?oc=5"
+      "title": "美股開盤費半強彈逾5％！台指期夜盤飆上37K大關 輝達猛漲3.03%",
+      "source": "Yahoo新聞",
+      "publishedAt": "12/16 22:59",
+      "link": "https://news.google.com/rss/articles/CBMi6AJBVV95cUxQU3JSYncydm50bVF0NHN1OXg3ZG5SYUVnR1VfRGE4dTZXVTlCT1d3SHN2VkRFU2ZHUlhJYzk5S2RseHRLbEhHaU5NaTZ1Ym5CRDVyd3ptaG1qSjA2eWJCNzJDNm9hQWpyMDNoaVBlMVRKaVpBV0tFRzBxbV9TX1VoemdYUGFwZXhaeHlwS0tiMU96STN6anZKWTJzaklfNVc0SkRJa0RnOXZhNzlQWEpwY01XWVNUYmlKcGkxbGU1NTVGQ2pod3VKNGpkWWxPbVRCYVNiMVBGSzFOdWNEdTN5eDdjeW9YcmJ5MHJ1NjVqU0t1aWFLWGt1UkthRnpLXzE3cW5WQ0NQelZzOEpJcTJiU0RZMXdUWERtV1lscnYtWmFENnNfaF9YaVVGb0ZRb3E3SHZxZzNXSVJJVXYyYW8zS0dsUFJUaEhKZ2tZWlpHaVl4eDBmeHJaSUFsSFZRVlNEVmZmZGhyVWY?oc=5"
     },
     {
       "tag": "總經／聯準會",
-      "title": "Fed 聯準會中性利率 3.4% 創 11 年新高，資金淘汰賽開打",
-      "source": "動區動趨",
-      "publishedAt": "12/15 09:18",
-      "link": "https://news.google.com/rss/articles/CBMijwFBVV95cUxOLU1ERmZfcjkxYU9ZY3k3RTBSNWxRQU9qT0l0LTA2bGlUT1czWXlsN3FYSUdELTdQNXhUNzNuMjNWMVU3cXVwam1WUnd0RkhBUTBLZ1RicnhkaDVvMUxKZXdLYzE4R243aE5zcXJWcUNHN2VGVUtKWWJrT0VINDNLNWsyVjQ4NEFUMXNMc0czOA?oc=5"
+      "title": "聯準會官員放鷹，避險資金湧入，美債殖利率多數走低",
+      "source": "BigGo 財經",
+      "publishedAt": "12/16 09:36",
+      "link": "https://news.google.com/rss/articles/CBMiekFVX3lxTE41NF9uR21lNjVKMVoyR0wxTWlESkdFaHpRZmplRmF5cTBqbXk5UjNEVWxIU0pkR3BtSjlIdDhWYVFVNzhLUXRCNjdYZGJEejZQT0NQVkFncDdWZ1pIbDhnWEowTWNGZzgxZXN2NURGZzRsZGdkSHBXYnJ3?oc=5"
     },
     {
       "tag": "台指期／台股",
-      "title": "美股開盤科技股反攻！費半大漲近2% 台指期夜盤站穩36K",
-      "source": "Yahoo新聞",
-      "publishedAt": "12/15 22:57",
-      "link": "https://news.google.com/rss/articles/CBMi1wJBVV95cUxOcDlFck1UX0JXai1KZ2gwakE3MGVmQndZd2U4NEl1b3FpVzg3UzIwLU00OTA2cW5ndnF3WUNxZmRxWlhDNXNGTl9ZMWFadk9PMFNuamlxZTdTOXMwcXFySXBzck93Q3FKZjhleXJCOVNJR2dLOGdZaHpyR29CTGlZV2ZoZURpeUVyWEtxX3NzVzZ0YjBvVHpsS1RQUW1OTmxEWmxfUTRyZjdOeVI2QjBzWXpVZXpuWHl4c3hwcGJCRDJOMUpWMjI4bUlhYU9HRnV1azFPRHR5RTNyTExjS0t0TEo4S2llWllqMmFMa2Vkd2JyR28xTzVhamxQNW8wdDFJX2VQSWdGTUNuVG44RExWLU41RWN3eGFRNWd1Rlp1SWgyUi1jcDI5cFhnZGk4RFVlUExabjRDTUNkNG1iRW5XdUxEeTZMUTU1NktrUk1kcUxGWjRQYkdn?oc=5"
+      "title": "AI族群獲青睞！費半早盤漲4% 台指期夜盤漲逾200點站上37K",
+      "source": "知新聞",
+      "publishedAt": "12/16 22:58",
+      "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTE1yVV8xS184dEw2ck41M2ZZUmVFYS1URU1NVmZ2VUZmRE5jTk1nVnNIZ0V5SGZQaVVVN3VwU2tEWFZIaVFrZkJRN3YzWkZMQjExMTZhdnNtc0E3ckdjdWxfcE1HemtLTWF6M0p1U0VSMA?oc=5"
     },
     {
       "tag": "台指期／台股",
-      "title": "台指期夜盤收復36K大關科技股回彈費半跳漲- 證券",
-      "source": "工商時報",
-      "publishedAt": "12/15 22:54",
-      "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE1LaFloemM5bkhjSXF6SXVJU202SXFiWXNVTDVmdmpfUVFHRE1vRGF5ZTU0emItdDFnSU9Oakk5bzkxcm9aTk5BejVTNHdrRGhRQmFpSkI5M3NoY2pHQ3Jv?oc=5"
+      "title": "快訊》台指期夜盤狂飆逾600點 AI交易回溫 費半強彈5％",
+      "source": "中時新聞網",
+      "publishedAt": "12/16 22:40",
+      "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9yRHlMRTBCN3VHQWZ6d1JPakp1VU5jVDEtWGM1MjVrM29QMXBmOTlLRFlOWmdKb0NERGdaZUU1XzdZNTJoM2NiQlJ6YlF2QkhlZ1U0Vy1kNDFidzNvYXdHRXhQSmx2Ynk1OTdEY2xR?oc=5"
     }
   ]
 };
