@@ -437,9 +437,12 @@ def build_radar_v2(anchor_price: float, candidates: list[dict], window_pct: floa
             "action": strip_dashes(item["action"]),
         })
 
-    deduped.sort(key=lambda x: x["price"])
-    near_levels = [lvl for lvl in deduped if abs(lvl["distancePct"]) <= window_pct]
-    far_levels = [lvl for lvl in deduped if abs(lvl["distancePct"]) > window_pct]
+    within = [lvl for lvl in deduped if abs(lvl["distancePct"]) <= window_pct]
+    above = sorted([lvl for lvl in within if lvl["price"] >= anchor_price], key=lambda x: abs(x["distancePct"]))[:3]
+    below = sorted([lvl for lvl in within if lvl["price"] < anchor_price], key=lambda x: abs(x["distancePct"]))[:3]
+    near_set = {lvl["price"] for lvl in (above + below)}
+    near_levels = sorted(above + below, key=lambda x: x["price"])
+    far_levels = sorted([lvl for lvl in deduped if lvl["price"] not in near_set], key=lambda x: x["price"])
 
     return {
         "anchorPrice": round(anchor_price, 2),

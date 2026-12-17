@@ -1928,3 +1928,27 @@ main.main,
     padding: 14px 14px;
   }
 }
+
+/* P0 同步回饋與行動版頂部防裁切 */
+.sync-time-chip {
+  font-size: 13px;
+  color: var(--fg2);
+  font-variant-numeric: tabular-nums;
+}
+
+.user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 767px) {
+  .user-pill .muted-text {
+    display: none;
+  }
+  .auth-area .btn {
+    padding: 4px 10px;
+    min-height: 36px;
+    font-size: 13px;
+  }
+}
