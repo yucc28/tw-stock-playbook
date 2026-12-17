@@ -139,3 +139,30 @@ def test_atomic_write_preserves_existing_on_failure(tmp_path):
         gdb.validate_and_sanitize(bad_brief)
         gdb.atomic_write_text(target, json.dumps(bad_brief))
     assert target.read_text(encoding="utf-8") == '{"ok": true}'
+
+def test_radar_near_levels_capped_at_3_above_and_3_below():
+    anchor = 38000.0
+    cands = [
+        {"price": 37900, "title": "支1", "meaning": "近支撐", "action": "觀察"},
+        {"price": 37750, "title": "支2", "meaning": "次支撐", "action": "觀察"},
+        {"price": 37600, "title": "支3", "meaning": "三支撐", "action": "觀察"},
+        {"price": 37400, "title": "支4", "meaning": "四支撐", "action": "收合"},
+        {"price": 37200, "title": "支5", "meaning": "五支撐", "action": "收合"},
+        {"price": 38100, "title": "壓1", "meaning": "近壓力", "action": "觀察"},
+        {"price": 38250, "title": "壓2", "meaning": "次壓力", "action": "觀察"},
+        {"price": 38400, "title": "壓3", "meaning": "三壓力", "action": "觀察"},
+        {"price": 38600, "title": "壓4", "meaning": "四壓力", "action": "收合"},
+        {"price": 42655, "title": "遠壓", "meaning": "遠期壓力", "action": "收合"},
+    ]
+    radar = gdb.build_radar_v2(anchor, cands, window_pct=5.0)
+    near = radar["nearLevels"]
+    far = radar["farLevels"]
+    above = [x for x in near if x["price"] >= anchor]
+    below = [x for x in near if x["price"] < anchor]
+    assert len(above) <= 3
+    assert len(below) <= 3
+    assert len(near) <= 6
+    assert [x["price"] for x in below] == [37600, 37750, 37900]
+    assert [x["price"] for x in above] == [38100, 38250, 38400]
+    far_prices = {x["price"] for x in far}
+    assert {37200, 37400, 38600, 42655}.issubset(far_prices)

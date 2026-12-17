@@ -13,8 +13,11 @@
   let fbAuth = null;
   let fbDb = null;
   let currentUser = null;
+  let isAuthenticating = false;
+  let isSyncingCloud = false;
   let isSyncingSheet = false;
   let syncStatusText = "本機模式";
+  let lastSyncAt = null;
   let checklistMode = "weeklyCore";
   let showRubric = false;
   let showLessonModalId = "1-1";
@@ -96,6 +99,30 @@
     return formatIsoFromTaipei(getTaipeiParts(nowInput).dateObj);
   }
 
+  function formatHHMM(isoInput) {
+    const d = isoInput ? new Date(isoInput) : new Date();
+    const p = getTaipeiParts(Number.isNaN(d.getTime()) ? new Date() : d);
+    return String(p.hour).padStart(2, "0") + ":" + String(p.minute).padStart(2, "0");
+  }
+
+  function sanitizeForFirestore(val) {
+    if (val === undefined) return undefined;
+    if (val === null) return null;
+    if (typeof val === "number") return Number.isFinite(val) ? val : null;
+    if (typeof val === "string" || typeof val === "boolean") return val;
+    if (Array.isArray(val)) {
+      return val.map((item) => sanitizeForFirestore(item)).filter((item) => item !== undefined);
+    }
+    if (typeof val === "object") {
+      const out = {};
+      Object.keys(val).forEach((k) => {
+        const cleaned = sanitizeForFirestore(val[k]);
+        if (cleaned !== undefined) out[k] = cleaned;
+      });
+      return out;
+    }
+    return String(val);
+  }
   function computeDimFreshness(briefDateStr, dim) {
     if (!dim || !dim.asOfDate) {
       return { isStale: true, daysDiff: 999, label: "待校準（缺資料日）" };
@@ -192,7 +219,21 @@
 
   let playbookState = loadLocalPlaybook();
   let financeData = recomputeFinanceMetrics(loadLocalFinance());
-  window.__TW_PLAYBOOK_HELPERS__ = { getSmartTradeDate, getTaipeiTodayIso, computeDimFreshness, mergePlaybookStates };
+  window.__TW_PLAYBOOK_HELPERS__ = {
+    getSmartTradeDate,
+    getTaipeiTodayIso,
+    computeDimFreshness,
+    mergePlaybookStates,
+    sanitizeForFirestore,
+    syncCloudNow: () => syncCloudNow(),
+    syncFromGoogleSheets: (o) => syncFromGoogleSheets(o),
+    _setTestClients: (auth, db, user) => {
+      if (auth !== undefined) fbAuth = auth;
+      if (db !== undefined) fbDb = db;
+      if (user !== undefined) currentUser = user;
+      renderAll();
+    }
+  };
 
   function showToast(msg) {
     const elToast = document.getElementById("toast");
@@ -299,17 +340,31 @@
     updateHud();
 
     if (fbDb && currentUser) {
-      setSyncLabel("雲端同步中");
-      fbDb
+      setSyncLabel("雲端同步中...");
+      const cleanPayload = sanitizeForFirestore(playbookState);
+      return fbDb
         .collection("users")
         .doc(currentUser.uid)
         .collection("playbook")
         .doc("state")
-        .set(playbookState)
-        .then(() => setSyncLabel("雲端已同步"))
-        .catch(() => setSyncLabel("本機已存（雲端待權限）"));
+        .set(cleanPayload)
+        .then(() => {
+          lastSyncAt = new Date().toISOString();
+          const hhmm = formatHHMM(lastSyncAt);
+          setSyncLabel("雲端已同步 " + hhmm);
+          showToast((msg ? msg + " · " : "") + "已同步 " + hhmm);
+          return true;
+        })
+        .catch((err) => {
+          console.error("savePlaybook Firestore error:", err);
+          const code = err?.code || "unknown";
+          setSyncLabel("同步失敗 (" + code + ")");
+          showToast("雲端同步失敗（" + code + "）：資料已先暫存本機");
+          return false;
+        });
     }
     if (msg) showToast(msg);
+    return Promise.resolve(true);
   }
 
   function saveFinance(nextFinance, msg) {
@@ -320,26 +375,32 @@
     updateHud();
 
     if (fbDb && currentUser) {
-      setSyncLabel("雲端寫入資產");
-      fbDb
+      setSyncLabel("雲端寫入資產中...");
+      const cleanFin = sanitizeForFirestore(financeData);
+      return fbDb
         .collection("users")
         .doc(currentUser.uid)
         .collection("finance")
         .doc("latest")
-        .set(financeData)
+        .set(cleanFin)
         .then(() => {
-          setSyncLabel("雲端已同步");
-          if (msg) showToast(msg + "（已寫入 Firestore）");
+          lastSyncAt = new Date().toISOString();
+          const hhmm = formatHHMM(lastSyncAt);
+          setSyncLabel("雲端已同步 " + hhmm);
+          showToast((msg ? msg + " · " : "") + "已同步 " + hhmm);
+          return true;
         })
         .catch((err) => {
-          setSyncLabel("本機已存（雲端待權限）");
-          showToast((msg || "已暫存本機") + "：Firestore 待權限 (" + err.code + ")");
+          console.error("saveFinance Firestore error:", err);
+          const code = err?.code || "unknown";
+          setSyncLabel("資產寫入失敗 (" + code + ")");
+          showToast("資產雲端同步失敗（" + code + "）：資料已暫存本機");
+          return false;
         });
-    } else if (msg) {
-      showToast(msg);
     }
+    if (msg) showToast(msg);
+    return Promise.resolve(true);
   }
-
   function updateHud() {
     const all = data.curriculum.flatMap((c) => c.lessons);
     const done = all.filter((l) => playbookState.lessonStatus[l.id] === "done").length;
@@ -378,11 +439,28 @@
     if (currentUser) {
       const pill = el("div", { className: "user-pill" }, [
         el("span", { className: "muted-text", textContent: currentUser.displayName || "已登入" }),
+        el("button", {
+          className: "btn ghost sm",
+          id: "btn-sync-header",
+          type: "button",
+          "data-sync-action": "sync-cloud",
+          disabled: (isSyncingCloud || isSyncingSheet) ? "" : null,
+          textContent: (isSyncingCloud || isSyncingSheet) ? "同步中..." : "同步"
+        }),
         el("button", { className: "btn ghost sm", type: "button", textContent: "登出", onClick: () => fbAuth && fbAuth.signOut() })
       ]);
       wrap.appendChild(pill);
     } else {
-      wrap.appendChild(el("button", { className: "btn sm", id: "btn-login", type: "button", textContent: "Google 登入", onClick: () => signInWithGoogle(false) }));
+      wrap.appendChild(
+        el("button", {
+          className: "btn sm",
+          id: "btn-login",
+          type: "button",
+          "data-sync-action": "login",
+          disabled: isAuthenticating ? "" : null,
+          textContent: isAuthenticating ? "登入中..." : "Google 登入"
+        })
+      );
     }
   }
 
@@ -431,8 +509,18 @@
   }
 
   async function signInWithGoogle(forceConsent) {
-    if (!fbAuth) { showToast("Firebase SDK 未載入或處於離線狀態"); return null; }
-    if (location.protocol === "file:") { showToast("file:// 本地開啟不支援 Google OAuth 彈窗，請使用線上網址"); return null; }
+    if (!fbAuth) {
+      console.error("signInWithGoogle aborted: Firebase Auth SDK unavailable");
+      showToast("離線或 Firebase SDK 未載入，無法進行 Google 登入");
+      return null;
+    }
+    if (location.protocol === "file:") {
+      showToast("file:// 本地開啟不支援 Google OAuth，請改用線上網址");
+      return null;
+    }
+    isAuthenticating = true;
+    renderAuthArea();
+    renderAssets();
     try {
       const res = await fbAuth.signInWithPopup(buildGoogleProvider(forceConsent));
       if (res.user && res.user.email !== OWNER_EMAIL) {
@@ -443,61 +531,192 @@
       }
       const token = res.credential?.accessToken || "";
       if (token) saveSheetsToken(token);
-      return token;
+      showToast("登入成功，正在同步雲端資料...");
+      return token || "__SIGNED_IN__";
     } catch (err) {
-      showToast("登入未完成：" + (err.message || err.code));
+      console.error("signInWithGoogle error:", err);
+      const code = err?.code || "unknown";
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+        showToast("瀏覽器阻擋登入彈窗，改用跳轉登入...");
+        try {
+          await fbAuth.signInWithRedirect(buildGoogleProvider(forceConsent));
+          return null;
+        } catch (redirErr) {
+          console.error("signInWithRedirect error:", redirErr);
+          showToast("跳轉登入失敗（" + (redirErr?.code || "redirect-error") + "）");
+          return null;
+        }
+      }
+      const msgMap = {
+        "auth/popup-closed-by-user": "登入視窗已關閉，若在手機端請確認允許彈窗或關閉無痕限制",
+        "auth/cancelled-popup-request": "重複觸發登入視窗，請稍候再試",
+        "auth/network-request-failed": "網路連線失敗，請確認網路後重試"
+      };
+      showToast((msgMap[code] || "登入失敗") + "（" + code + "）");
       return null;
+    } finally {
+      isAuthenticating = false;
+      renderAuthArea();
+      renderAssets();
     }
   }
 
+  async function syncCloudNow() {
+    if (!fbAuth || !fbDb) {
+      console.error("syncCloudNow aborted: Firebase unavailable");
+      setSyncLabel("離線模式（無法連線雲端）");
+      showToast("離線或 Firebase 未載入，資料僅存於本機");
+      return false;
+    }
+    if (!currentUser) {
+      showToast("尚未登入，正在啟動 Google 登入...");
+      const tok = await signInWithGoogle(false);
+      if (!tok) return false;
+      if (!currentUser) return false;
+    }
+    isSyncingCloud = true;
+    setSyncLabel("雲端同步中...");
+    renderAuthArea();
+    renderAssets();
+    renderChecklist();
+    try {
+      const pbRef = fbDb.collection("users").doc(currentUser.uid).collection("playbook").doc("state");
+      const pbSnap = await pbRef.get();
+      if (pbSnap.exists) {
+        playbookState = mergePlaybookStates(playbookState, pbSnap.data());
+      }
+      playbookState.updatedAt = new Date().toISOString();
+      const cleanPb = sanitizeForFirestore(playbookState);
+      await pbRef.set(cleanPb);
+      try { localStorage.setItem(STORAGE_PLAYBOOK_KEY, JSON.stringify(playbookState)); } catch (e) {}
+
+      const finRef = fbDb.collection("users").doc(currentUser.uid).collection("finance").doc("latest");
+      if (financeData && financeData.summary) {
+        await finRef.set(sanitizeForFirestore(financeData));
+      } else {
+        const finSnap = await finRef.get();
+        if (finSnap.exists) {
+          financeData = recomputeFinanceMetrics(finSnap.data());
+          try { localStorage.setItem(STORAGE_FINANCE_KEY, JSON.stringify(financeData)); } catch (e) {}
+        }
+      }
+
+      lastSyncAt = new Date().toISOString();
+      const hhmm = formatHHMM(lastSyncAt);
+      setSyncLabel("雲端已同步 " + hhmm);
+      showToast("已同步 " + hhmm);
+      return true;
+    } catch (err) {
+      console.error("syncCloudNow error:", err);
+      const code = err?.code || "sync-error";
+      setSyncLabel("同步失敗 (" + code + ")");
+      showToast("雲端同步失敗（" + code + "）：" + (err?.message || "請稍後重試").slice(0, 60));
+      return false;
+    } finally {
+      isSyncingCloud = false;
+      renderAll();
+    }
+  }
   async function syncFromGoogleSheets(options) {
     const opts = options || {};
     const interactive = opts.interactive !== false;
     const parser = window.TWPlaybookSheetParser;
-    if (!parser) { showToast("試算表解析模組尚未載入"); return false; }
-    const sheetId = opts.spreadsheetId || getSavedSpreadsheetId();
-    if (!sheetId) { if (interactive) showToast("請先貼上你的 Google 試算表網址或 ID"); return false; }
-    let token = getValidSheetsToken();
-    if (!token) {
-      if (!interactive) return false;
-      token = await signInWithGoogle(false);
-      if (!token) return false;
+    if (!parser) {
+      console.error("syncFromGoogleSheets aborted: parser missing");
+      showToast("試算表解析模組尚未載入");
+      return false;
     }
+    const sheetId = opts.spreadsheetId || getSavedSpreadsheetId();
+    if (!sheetId) {
+      if (interactive) {
+        showToast("請先於下方「連接個人 Google 試算表」貼上網址或 ID");
+        document.getElementById("sheet-url-input")?.focus();
+      }
+      return false;
+    }
+    if (!fbAuth && !getValidSheetsToken()) {
+      console.error("syncFromGoogleSheets aborted: Firebase Auth unavailable");
+      if (interactive) showToast("離線或 Firebase 未載入，無法進行試算表授權同步");
+      return false;
+    }
+
     isSyncingSheet = true;
-    setSyncLabel("擷取試算表中");
+    setSyncLabel("同步試算表中...");
+    renderAuthArea();
     renderAssets();
     try {
+      let token = getValidSheetsToken();
+      if (!token) {
+        if (!interactive) return false;
+        const authRes = await signInWithGoogle(false);
+        token = getValidSheetsToken() || (authRes && authRes !== "__SIGNED_IN__" ? authRes : "");
+        if (!token) {
+          showToast("未取得 Google 試算表授權 Token，若瀏覽器阻擋彈窗請重試登入");
+          return false;
+        }
+      }
       const apiUrl = "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(sheetId) + "/values/" + encodeURIComponent(SHEETS_RANGE);
       let resp = await fetch(apiUrl, { headers: { Authorization: "Bearer " + token } });
       if ((resp.status === 401 || resp.status === 403) && interactive) {
         clearSheetsToken();
-        const freshToken = await signInWithGoogle(true);
-        if (!freshToken) { isSyncingSheet = false; renderAssets(); return false; }
+        const freshRes = await signInWithGoogle(true);
+        const freshToken = getValidSheetsToken() || (freshRes && freshRes !== "__SIGNED_IN__" ? freshRes : "");
+        if (!freshToken) {
+          showToast("試算表權限授權未完成，無法讀取（HTTP " + resp.status + "）");
+          return false;
+        }
         resp = await fetch(apiUrl, { headers: { Authorization: "Bearer " + freshToken } });
       }
-      if (!resp.ok) throw new Error("Sheets API " + resp.status);
+      if (!resp.ok) {
+        const errBody = await resp.text().catch(() => "");
+        throw new Error("HTTP " + resp.status + (errBody ? " " + errBody.slice(0, 60) : ""));
+      }
       const json = await resp.json();
       const parsed = parser.parseSheetValues(json.values || [], sheetId);
       setSavedSpreadsheetId(sheetId);
-      saveFinance(parsed, "已自動擷取最新 Google 試算表");
-      isSyncingSheet = false;
-      renderAll();
+      await saveFinance(parsed, "已同步試算表");
       return true;
     } catch (err) {
-      isSyncingSheet = false;
-      setSyncLabel(currentUser ? "雲端已連線（試算表同步失敗）" : "未登入");
-      if (interactive) showToast("試算表擷取失敗：" + err.message);
-      renderAssets();
+      console.error("syncFromGoogleSheets error:", err);
+      const code = err?.code || err?.message || "sheets-error";
+      setSyncLabel("試算表同步失敗");
+      if (interactive) showToast("試算表同步失敗（" + String(code).slice(0, 60) + "）");
       return false;
+    } finally {
+      isSyncingSheet = false;
+      renderAll();
     }
   }
 
   function initFirebase() {
-    if (typeof firebase === "undefined" || !window.FIREBASE_CONFIG) { setSyncLabel("離線模式"); return; }
+    if (typeof firebase === "undefined" || !window.FIREBASE_CONFIG) {
+      setSyncLabel("離線模式");
+      return;
+    }
     try {
       if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
       fbAuth = firebase.auth();
       fbDb = firebase.firestore();
+
+      fbAuth.getRedirectResult()
+        .then((res) => {
+          if (res && res.user) {
+            if (res.user.email !== OWNER_EMAIL) {
+              fbAuth.signOut();
+              clearSheetsToken();
+              showToast("僅限擁有者帳號登入：" + OWNER_EMAIL);
+              return;
+            }
+            const tok = res.credential?.accessToken || "";
+            if (tok) saveSheetsToken(tok);
+            showToast("跳轉登入成功，正在同步雲端資料...");
+          }
+        })
+        .catch((err) => {
+          console.error("getRedirectResult error:", err);
+          showToast("跳轉登入回流失敗（" + (err?.code || "redirect-error") + "）");
+        });
+
       fbAuth.onAuthStateChanged(async (user) => {
         if (user && user.email !== OWNER_EMAIL) {
           await fbAuth.signOut();
@@ -510,7 +729,7 @@
         currentUser = user || null;
         renderAuthArea();
         if (currentUser) {
-          setSyncLabel("讀取雲端中");
+          setSyncLabel("讀取雲端中...");
           try {
             const pbSnap = await fbDb.collection("users").doc(currentUser.uid).collection("playbook").doc("state").get();
             if (pbSnap.exists) {
@@ -523,10 +742,15 @@
               localStorage.setItem(STORAGE_FINANCE_KEY, JSON.stringify(financeData));
               if (financeData.sourceSpreadsheetId) setSavedSpreadsheetId(financeData.sourceSpreadsheetId);
             }
-            setSyncLabel("雲端已同步");
-            if (getValidSheetsToken() && getSavedSpreadsheetId()) syncFromGoogleSheets({ interactive: false });
+            lastSyncAt = new Date().toISOString();
+            setSyncLabel("雲端已同步 " + formatHHMM(lastSyncAt));
+            if (getValidSheetsToken() && getSavedSpreadsheetId()) {
+              syncFromGoogleSheets({ interactive: false });
+            }
           } catch (err) {
-            setSyncLabel("已登入（Firestore 待啟用）");
+            console.error("onAuthStateChanged Firestore sync error:", err);
+            setSyncLabel("雲端讀取失敗 (" + (err?.code || "err") + ")");
+            showToast("讀取雲端資料失敗（" + (err?.code || "unknown") + "）：暫用本機資料");
           }
         } else {
           clearSheetsToken();
@@ -535,10 +759,10 @@
         renderAll();
       });
     } catch (e) {
+      console.error("initFirebase error:", e);
       setSyncLabel("本機模式");
     }
   }
-
   function buildPriceLadderSvg(brief, nearLevels) {
     const levels = nearLevels || [];
     const sups = levels.filter((l) => l.type === "support").slice(-4).map((l) => l.price);
@@ -816,7 +1040,7 @@
       detailBox,
       farLevels.length
         ? el("details", { className: "far-levels-details" }, [
-            el("summary", { textContent: `展開遠期結構（距離大於 ${brief.radar.windowPct}%，共 ${farLevels.length} 條）` }),
+            el("summary", { textContent: `展開其餘結構位階（共 ${farLevels.length} 條）` }),
             makeRadarButtons(farLevels)
           ])
         : null
@@ -896,7 +1120,7 @@
 
     const fileInput = el("input", { type: "file", accept: "application/json", hidden: "", onChange: (e) => handleSeedFileImport(e.target.files?.[0]) });
     const savedId = getSavedSpreadsheetId();
-    const sheetUrlInput = el("input", { type: "text", value: savedId, "aria-label": "Google 試算表網址或 ID", placeholder: "選填：貼上 Google 試算表網址或 ID（僅存於個人雲端）" });
+    const sheetUrlInput = el("input", { type: "text", id: "sheet-url-input", value: savedId, "aria-label": "Google 試算表網址或 ID", placeholder: "選填：貼上 Google 試算表網址或 ID（僅存於個人雲端）" });
 
     root.appendChild(
       el("div", { className: "hero-head" }, [
@@ -932,21 +1156,21 @@
       ])
     );
 
+    const syncTimeText = lastSyncAt ? "上次同步 " + formatHHMM(lastSyncAt) : (playbookState.updatedAt ? "上次更新 " + formatHHMM(playbookState.updatedAt) : "尚未同步");
     root.appendChild(
       el("div", { className: "sync-banner" }, [
         el("div", null, [
           el("strong", { textContent: currentUser ? "雲端同步模式 · " + syncStatusText : "本機試算模式 · 登入以跨裝置同步" }),
-          currentUser && playbookState.updatedAt
-            ? el("span", { className: "muted-text num", textContent: "（上次同步：" + playbookState.updatedAt.slice(0, 16).replace("T", " ") + "）" })
-            : null
+          el("span", { className: "sync-time-chip", textContent: " · " + syncTimeText })
         ]),
         el("div", { className: "lesson-actions" }, [
           !currentUser
-            ? el("button", { className: "btn sm", type: "button", textContent: "Google 登入", onClick: () => signInWithGoogle(false) })
-            : el("button", {
-                className: "btn sm", type: "button", textContent: isSyncingSheet ? "同步中..." : "一鍵同步 Google 試算表", disabled: isSyncingSheet ? "" : null,
-                onClick: () => { const id = setSavedSpreadsheetId(sheetUrlInput.value) || savedId; syncFromGoogleSheets({ interactive: true, spreadsheetId: id }); }
-              }),
+            ? el("button", { className: "btn sm", type: "button", "data-sync-action": "login", disabled: isAuthenticating ? "" : null, textContent: isAuthenticating ? "登入中..." : "Google 登入" })
+            : el("button", { className: "btn sm", type: "button", "data-sync-action": "sync-cloud", disabled: isSyncingCloud ? "" : null, textContent: isSyncingCloud ? "同步中..." : "立即同步雲端" }),
+          el("button", {
+            className: "btn ghost sm", type: "button", "data-sync-action": "sync-sheets", disabled: isSyncingSheet ? "" : null,
+            textContent: isSyncingSheet ? "同步中..." : "一鍵同步 Google 試算表"
+          }),
           el("label", { className: "btn ghost sm" }, ["匯入本機 JSON", fileInput])
         ])
       ])
@@ -1092,7 +1316,7 @@
         el("h3", { textContent: "進階：連接個人 Google 試算表" }),
         el("div", { style: "display:flex; gap:8px; flex-wrap:wrap; align-items:center;" }, [
           el("div", { className: "field", style: "flex:1; min-width:220px;" }, [sheetUrlInput]),
-          el("button", { className: "btn ghost sm", type: "button", textContent: "儲存並同步試算表", onClick: () => { const id = setSavedSpreadsheetId(sheetUrlInput.value); if (!id) { showToast("無法識別試算表網址或 ID"); return; } syncFromGoogleSheets({ interactive: true, spreadsheetId: id }); } })
+          el("button", { className: "btn ghost sm", type: "button", "data-sync-action": "save-sync-sheets", disabled: isSyncingSheet ? "" : null, textContent: isSyncingSheet ? "同步中..." : "儲存並同步試算表" })
         ])
       ])
     );
@@ -1165,6 +1389,11 @@
             el("p", { textContent: "依台北時間智慧帶入最近收盤交易日，存檔自動掛鉤當日戰情快照。" })
           ]),
           el("div", { className: "lesson-actions" }, [
+            el("button", {
+              className: "btn ghost sm", type: "button", "data-sync-action": "sync-cloud",
+              disabled: (isSyncingCloud || isAuthenticating) ? "" : null,
+              textContent: isSyncingCloud ? "同步中..." : (currentUser ? "立即同步雲端" : "登入同步雲端")
+            }),
             el("button", {
               className: "btn ghost sm", type: "button", textContent: "匯出備份 JSON",
               onClick: () => {
@@ -1560,6 +1789,30 @@
         localStorage.setItem(THEME_KEY, next);
       } catch (e) {}
       showToast(next === "dark" ? "已切換為金融終端深色模式" : "已切換為筆記本淺色模式");
+    });
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sync-action]");
+      if (!btn || btn.disabled) return;
+      const action = btn.getAttribute("data-sync-action");
+      if (action === "login") {
+        signInWithGoogle(false);
+      } else if (action === "sync-cloud") {
+        syncCloudNow();
+      } else if (action === "sync-sheets") {
+        const inp = document.getElementById("sheet-url-input");
+        const id = (inp && inp.value.trim() ? setSavedSpreadsheetId(inp.value) : "") || getSavedSpreadsheetId();
+        syncFromGoogleSheets({ interactive: true, spreadsheetId: id });
+      } else if (action === "save-sync-sheets") {
+        const inp = document.getElementById("sheet-url-input");
+        const id = inp ? setSavedSpreadsheetId(inp.value) : "";
+        if (!id) {
+          showToast("無法識別試算表網址或 ID，請貼上完整 Google Sheets 連結或 ID");
+          inp?.focus();
+          return;
+        }
+        syncFromGoogleSheets({ interactive: true, spreadsheetId: id });
+      }
     });
 
     document.addEventListener("keydown", (e) => {

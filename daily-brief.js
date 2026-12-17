@@ -2,32 +2,32 @@ window.TW_DAILY_BRIEF = {
   "schemaVersion": "2.0.0",
   "meta": {
     "briefDate": "2026-12-17",
-    "generatedAt": "2026-12-17T19:34:18+08:00",
+    "generatedAt": "2026-12-17T19:55:07+08:00",
     "marketAsOfDate": "2026-12-17",
     "sourceLabel": "期交所夜盤 / Yahoo Finance / Google News",
     "pdfPath": "reports/daily/2026-12-17.pdf"
   },
-  "generatedAt": "2026-12-17 19:34:18 TST",
+  "generatedAt": "2026-12-17 19:55:07 TST",
   "tradeDate": "2026-12-17",
-  "headline": "台指期夜盤收 38,857（+320 / +0.83%） ｜ 費半 +5.99%",
+  "headline": "台指期夜盤收 38,895（+358 / +0.93%） ｜ 費半 +5.99%",
   "anchorLabel": "臺指期017夜盤",
-  "anchorClose": 38857.0,
-  "keyLine": 38796,
+  "anchorClose": 38895.0,
+  "keyLine": 38809,
   "keyLineNote": "站上看多、跌破看空，今日先看這條線守不守得住",
   "supports": [
     34848,
     37016,
     37830,
-    38129,
-    38331,
-    38594,
-    38796,
-    38850
+    38154,
+    38344,
+    38619,
+    38752,
+    38809
   ],
   "pressures": [
-    39059,
-    39261,
-    39524,
+    39084,
+    39274,
+    39549,
     39673,
     40624,
     42655,
@@ -36,21 +36,21 @@ window.TW_DAILY_BRIEF = {
     47480,
     49969
   ],
-  "firstTargetUp": 39261,
-  "firstTargetDown": 38331,
+  "firstTargetUp": 39274,
+  "firstTargetDown": 38344,
   "taifexNight": {
     "symbolId": "TXFA7-M",
     "name": "臺指期017",
     "open": 38535.0,
     "high": 38998.0,
     "low": 38533.0,
-    "close": 38857.0,
+    "close": 38895.0,
     "ref": 38537.0,
-    "diff": 320.0,
-    "diffRate": 0.83,
-    "volume": 8872,
+    "diff": 358.0,
+    "diffRate": 0.93,
+    "volume": 9446,
     "date": "20261217",
-    "time": "193418"
+    "time": "195459"
   },
   "taifexDay": {
     "symbolId": "TXF-S",
@@ -129,9 +129,9 @@ window.TW_DAILY_BRIEF = {
       "ticker": "USD/TWD",
       "label": "美元兌台幣",
       "unit": "元",
-      "price": 33.09,
+      "price": 33.1,
       "change": -0.01,
-      "changePct": -0.03,
+      "changePct": -0.02,
       "date": "2026-12-17"
     }
   ],
@@ -164,9 +164,9 @@ window.TW_DAILY_BRIEF = {
       "ticker": "TXFA7-M",
       "timeframe": "夜盤",
       "asOfDate": "2026-12-17",
-      "value": 38857,
+      "value": 38895,
       "unit": "點",
-      "changePct": 0.83,
+      "changePct": 0.93,
       "source": "期交所夜盤"
     },
     {
@@ -252,9 +252,9 @@ window.TW_DAILY_BRIEF = {
       "ticker": "USD/TWD",
       "timeframe": "日線",
       "asOfDate": "2026-12-17",
-      "value": 33.09,
+      "value": 33.1,
       "unit": "元",
-      "changePct": -0.03,
+      "changePct": -0.02,
       "source": "Yahoo Finance"
     }
   ],
@@ -262,25 +262,25 @@ window.TW_DAILY_BRIEF = {
     "macro": {
       "status": "caution",
       "label": "中性偏緊（人工校準）",
-      "summary": "總經景氣與利率政策待每月數據更新校準；目前美元兌台幣 33.09 元。",
+      "summary": "美股費半反彈帶動風險偏好回溫，惟美債殖利率與匯率 33.09 元仍須留意。",
       "mode": "manual",
-      "asOfDate": "2026-12-02",
+      "asOfDate": "2026-12-17",
       "staleAfterDays": 7
     },
     "valuation": {
       "status": "caution",
-      "label": "高檔警戒（人工校準）",
-      "summary": "大盤估值位階須對照證交所最新每月本益比與淨值比校準。",
+      "label": "高檔區間（人工校準）",
+      "summary": "加權站回 38,267 點，大盤估值仍處歷史相對高檔，正二不宜單筆追高。",
       "mode": "manual",
-      "asOfDate": "2026-12-02",
+      "asOfDate": "2026-12-17",
       "staleAfterDays": 7
     },
     "chips": {
       "status": "neutral",
-      "label": "法人分歧（人工校準）",
-      "summary": "外資期現貨未平倉與上市融資維持率須每日盤後人工核對。",
+      "label": "籌碼換手（人工校準）",
+      "summary": "大盤放量上攻 3.80%，後續觀察外資期貨空單回補與投信買盤延續性。",
       "mode": "manual",
-      "asOfDate": "2026-12-02",
+      "asOfDate": "2026-12-17",
       "staleAfterDays": 5
     },
     "technical": {
@@ -295,33 +295,91 @@ window.TW_DAILY_BRIEF = {
   "playbook": {
     "regime": "空方弱勢整理（反彈遇壓警戒）",
     "watchZone": {
-      "low": 38796,
-      "high": 38857,
+      "low": 38809,
+      "high": 38895,
       "label": "高勝率觀察區",
-      "summary": "回測 38,796 至 38,857 點止跌收腳再切入，盈虧比須達 2 比 1 以上。"
+      "summary": "回測 38,809 至 38,895 點止跌收腳再切入，盈虧比須達 2 比 1 以上。"
     },
     "invalidationLevel": {
-      "price": 38850,
+      "price": 38809,
       "label": "結構失效防守線",
-      "rule": "若帶量跌破 38,850 點且無法於收盤前站回，衛星部位無條件止損、核心檢視降槓桿。"
+      "rule": "若帶量跌破 38,809 點且無法於收盤前站回，衛星部位無條件止損、核心檢視降槓桿。"
     },
     "firstTargetUp": {
-      "price": 39261,
+      "price": 39274,
       "label": "第一上檔目標"
     },
     "summaryBullets": [
-      "多空分水嶺鎖定 38,796 點，站穩才看上檔第一目標 39,261 點。",
-      "高勝率觀察區間為 38,796 至 38,857 點，不於半空中盲目追價。",
-      "結構失效防守線設於 38,850 點，帶量跌破且站不回須依紀律減碼止損。"
+      "多空分水嶺鎖定 38,809 點，站穩才看上檔第一目標 39,274 點。",
+      "高勝率觀察區間為 38,809 至 38,895 點，不於半空中盲目追價。",
+      "結構失效防守線設於 38,809 點，帶量跌破且站不回須依紀律減碼止損。"
     ]
   },
   "radar": {
-    "anchorPrice": 38857.0,
+    "anchorPrice": 38895.0,
     "windowPct": 5.0,
     "nearLevels": [
       {
+        "price": 38619,
+        "distancePct": -0.71,
+        "type": "support",
+        "title": "樞軸第一支撐",
+        "meaning": "短線回測首道承接區",
+        "action": "觀察 60 分K止跌收腳反應"
+      },
+      {
+        "price": 38752,
+        "distancePct": -0.37,
+        "type": "support",
+        "title": "20日斐波 0.500 中值",
+        "meaning": "多空均衡折衷位置",
+        "action": "配合量縮止跌評估試單"
+      },
+      {
+        "price": 38809,
+        "distancePct": -0.22,
+        "type": "support",
+        "title": "多空關鍵樞軸線",
+        "meaning": "今日盤前多空分水嶺",
+        "action": "站穩偏多操作、跌破轉保守防守"
+      },
+      {
+        "price": 39084,
+        "distancePct": 0.49,
+        "type": "resistance",
+        "title": "樞軸第一壓力",
+        "meaning": "短線強勢突破試金石",
+        "action": "帶量站穩可觀察回測切入"
+      },
+      {
+        "price": 39274,
+        "distancePct": 0.97,
+        "type": "resistance",
+        "title": "樞軸第二壓力（第一上檔目標）",
+        "meaning": "今日多方優先滿足目標",
+        "action": "接近時勿追高，檢視盈虧比"
+      },
+      {
+        "price": 39549,
+        "distancePct": 1.68,
+        "type": "resistance",
+        "title": "樞軸第三壓力",
+        "meaning": "極端強勢擴展區",
+        "action": "達標可分批獲利調節衛星倉"
+      }
+    ],
+    "farLevels": [
+      {
+        "price": 34848,
+        "distancePct": -10.4,
+        "type": "support",
+        "title": "20日波段前低",
+        "meaning": "近期多方防守底線",
+        "action": "跌破代表短波段結構轉弱"
+      },
+      {
         "price": 37016,
-        "distancePct": -4.74,
+        "distancePct": -4.83,
         "type": "support",
         "title": "5日均線",
         "meaning": "短線強弱慣性線",
@@ -329,79 +387,31 @@ window.TW_DAILY_BRIEF = {
       },
       {
         "price": 37830,
-        "distancePct": -2.64,
+        "distancePct": -2.74,
         "type": "support",
         "title": "20日斐波 0.618 黃金防線",
         "meaning": "波段多頭最後支撐防線",
         "action": "帶量跌破視為結構失效"
       },
       {
-        "price": 38129,
-        "distancePct": -1.87,
+        "price": 38154,
+        "distancePct": -1.91,
         "type": "support",
         "title": "樞軸第三支撐",
         "meaning": "極端下殺防守區",
         "action": "未見止跌結構禁止接刀"
       },
       {
-        "price": 38331,
-        "distancePct": -1.35,
+        "price": 38344,
+        "distancePct": -1.42,
         "type": "support",
         "title": "樞軸第二支撐",
         "meaning": "盤中弱勢防線",
         "action": "跌破須嚴守衛星止損"
       },
       {
-        "price": 38594,
-        "distancePct": -0.68,
-        "type": "support",
-        "title": "樞軸第一支撐",
-        "meaning": "短線回測首道承接區",
-        "action": "觀察 60 分K止跌收腳反應"
-      },
-      {
-        "price": 38796,
-        "distancePct": -0.16,
-        "type": "support",
-        "title": "多空關鍵樞軸線",
-        "meaning": "今日盤前多空分水嶺",
-        "action": "站穩偏多操作、跌破轉保守防守"
-      },
-      {
-        "price": 38850,
-        "distancePct": -0.02,
-        "type": "support",
-        "title": "20日均線（月線）",
-        "meaning": "波段生命線與成本區",
-        "action": "有效跌破且 3 日站不回啟動減碼"
-      },
-      {
-        "price": 39059,
-        "distancePct": 0.52,
-        "type": "resistance",
-        "title": "樞軸第一壓力",
-        "meaning": "短線強勢突破試金石",
-        "action": "帶量站穩可觀察回測切入"
-      },
-      {
-        "price": 39261,
-        "distancePct": 1.04,
-        "type": "resistance",
-        "title": "樞軸第二壓力（第一上檔目標）",
-        "meaning": "今日多方優先滿足目標",
-        "action": "接近時勿追高，檢視盈虧比"
-      },
-      {
-        "price": 39524,
-        "distancePct": 1.72,
-        "type": "resistance",
-        "title": "樞軸第三壓力",
-        "meaning": "極端強勢擴展區",
-        "action": "達標可分批獲利調節衛星倉"
-      },
-      {
         "price": 39673,
-        "distancePct": 2.1,
+        "distancePct": 2.0,
         "type": "resistance",
         "title": "20日斐波 0.382 回撤",
         "meaning": "強勢回檔首道支撐",
@@ -409,25 +419,15 @@ window.TW_DAILY_BRIEF = {
       },
       {
         "price": 40624,
-        "distancePct": 4.55,
+        "distancePct": 4.45,
         "type": "resistance",
         "title": "60日斐波 0.618 黃金防線",
         "meaning": "大波段關鍵支撐",
         "action": "核心倉位中線觀察點"
-      }
-    ],
-    "farLevels": [
-      {
-        "price": 34848,
-        "distancePct": -10.32,
-        "type": "support",
-        "title": "20日波段前低",
-        "meaning": "近期多方防守底線",
-        "action": "跌破代表短波段結構轉弱"
       },
       {
         "price": 42655,
-        "distancePct": 9.77,
+        "distancePct": 9.67,
         "type": "resistance",
         "title": "20日波段前高",
         "meaning": "近期密集套牢與解套壓區",
@@ -435,7 +435,7 @@ window.TW_DAILY_BRIEF = {
       },
       {
         "price": 43427,
-        "distancePct": 11.76,
+        "distancePct": 11.65,
         "type": "resistance",
         "title": "60日均線（季線）",
         "meaning": "中期法人趨勢防線",
@@ -443,7 +443,7 @@ window.TW_DAILY_BRIEF = {
       },
       {
         "price": 44779,
-        "distancePct": 15.24,
+        "distancePct": 15.13,
         "type": "resistance",
         "title": "20日斐波 1.272 擴展",
         "meaning": "突破前高後第一波段滿足",
@@ -451,7 +451,7 @@ window.TW_DAILY_BRIEF = {
       },
       {
         "price": 47480,
-        "distancePct": 22.19,
+        "distancePct": 22.07,
         "type": "resistance",
         "title": "20日斐波 1.618 擴展",
         "meaning": "強勢主升滿足目標",
@@ -459,7 +459,7 @@ window.TW_DAILY_BRIEF = {
       },
       {
         "price": 49969,
-        "distancePct": 28.6,
+        "distancePct": 28.47,
         "type": "resistance",
         "title": "60日波段高點",
         "meaning": "季線級結構壓力",
@@ -492,12 +492,12 @@ window.TW_DAILY_BRIEF = {
   "summary": {
     "mode": "gemini",
     "catalysts": [
-      "隔夜美股方面，費城半導體大漲5.99%、那斯達克上漲1.48%、標普500上漲1.17%、台積電ADR大漲5.04%，輝達與台積電ADR強彈帶動美股全面收紅，台指期夜盤大漲935點收在38857.0點。",
-      "台股技術結構方面，加權指數收在38267.23點，漲跌幅3.8%，月線為38849.79點，季線為43427.41點，RSI指標為44.61處於空方弱勢區，MACD狀態為零軸下偏空整理。",
-      "近期事件與新聞催化方面，包含國發會景氣對策燈號公布倒數D-10，以及科技股強勁反彈領軍使美股全線收紅、AI交易回溫與中信金併安泰銀相關討論。"
+      "隔夜美股與夜盤表現：費城半導體強彈百分之5.99，台積電ADR大漲百分之5.04，輝達與台積電ADR強彈帶動美股全面收紅，台積電德州砸7500億蓋2奈米激勵台指期夜盤大漲百分之0.93至38895點。",
+      "台股技術結構：加權指數收在38267.23點，漲跌幅百分比百分之3.8，月線在38849.79點，季線在43427.41點，RSI指標為44.61處於空方弱勢區，MACD狀態為零軸下偏空整理。",
+      "近期事件與新聞催化：近期焦點包含國發會景氣對策燈號公布於2026-12-27進行，搭配AI交易回溫與科技股強勁反彈領軍的美股全線收紅新聞。"
     ],
-    "coreReminder": "針對0050與00685L核心長線倉，面對加權指數處於空方弱勢區與零軸下偏空整理的技術狀態，建議採取逢回分批佈局策略，並持續關注總經與月線38849.79點之得失。",
-    "satelliteReminder": "針對衛星短線操作，多空關鍵線為38796點，最近支撐位於38850點，第一上檔目標看至39261點，若夜盤收在38857.0點之上可伺機依序觀察區間應對。"
+    "coreReminder": "面對加權指數處於零軸下偏空整理與空方弱勢區的技術狀態，0050與00685L核心長線倉應保持穩健配置，關注月線與季線之長線趨勢變化。",
+    "satelliteReminder": "衛星短線操作應密切關注多空關鍵線與最近支撐38809點，若能守穩則有望向第一上檔目標38895點至39274點靠攏。"
   },
   "news": [
     {
@@ -530,10 +530,10 @@ window.TW_DAILY_BRIEF = {
     },
     {
       "tag": "台指期／台股",
-      "title": "TWA00 加權指數- 費半漲5.99%、台指期夜盤+935，中信金併安泰銀- 股市爆料同學會",
-      "source": "CMoney",
-      "publishedAt": "12/17 08:19",
-      "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE1uTHljbFVhMWI4b2VmMmFVSTBFd25Qb0k2eUlLcVVuOUxCY3F1bUh4TGJ4aUFFSU1ZRGlxT0JGYmZpb0dBc1FKZVc5ZmpSSl9GMmpCOUMtbTk?oc=5"
+      "title": "台積電德州砸7500億蓋2奈米！ADR飆5%台指期夜盤噴935點 | 下班經濟學 | 財經",
+      "source": "風傳媒",
+      "publishedAt": "12/17 09:02",
+      "link": "https://news.google.com/rss/articles/CBMiTkFVX3lxTE9aVE1wRFlRWnlRdGJ4Q2RGREg4cW81dmZlQ01wby1aZGU3QWZnc2hOUkM3MHpZM0lGMVdDQV96Sng3THZjbElfMktBZFd6dw?oc=5"
     }
   ]
 };

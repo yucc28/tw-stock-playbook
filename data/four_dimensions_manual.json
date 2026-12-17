@@ -1,0 +1,23 @@
+{
+  "macro": {
+    "status": "caution",
+    "label": "中性偏緊（人工校準）",
+    "summary": "美股費半反彈帶動風險偏好回溫，惟美債殖利率與匯率 33.09 元仍須留意。",
+    "asOfDate": "2026-12-17",
+    "staleAfterDays": 7
+  },
+  "valuation": {
+    "status": "caution",
+    "label": "高檔區間（人工校準）",
+    "summary": "加權站回 38,267 點，大盤估值仍處歷史相對高檔，正二不宜單筆追高。",
+    "asOfDate": "2026-12-17",
+    "staleAfterDays": 7
+  },
+  "chips": {
+    "status": "neutral",
+    "label": "籌碼換手（人工校準）",
+    "summary": "大盤放量上攻 3.80%，後續觀察外資期貨空單回補與投信買盤延續性。",
+    "asOfDate": "2026-12-17",
+    "staleAfterDays": 5
+  }
+}
