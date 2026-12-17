@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&display=swap');
 
 /* 預設：Obsidian Institutional Desk（深曜石黑 ＋ 機構金銅） */
 :root,
@@ -26,9 +26,9 @@
   --info: #5E9AD6;
   --info-bg: rgba(94, 154, 214, 0.14);
   --card-sh: 0 1px 0 rgba(255, 255, 255, 0.03);
-  --serif: "Noto Serif TC", "Songti TC", Georgia, serif;
   --sans: "Noto Sans TC", -apple-system, "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-  --mono: "Noto Sans TC", -apple-system, "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --serif: var(--sans);
+  --mono: var(--sans);
   --r-lg: 6px;
   --r-md: 4px;
   --r-sm: 3px;
@@ -386,22 +386,21 @@ main.main {
 }
 
 .masthead {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.25fr);
-  align-items: end;
-  gap: 18px 28px;
-  padding-bottom: 18px;
-  margin-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
   border-bottom: 1px solid var(--line);
 }
 
 .masthead-title {
   margin: 0 0 6px;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 900;
   font-size: clamp(24px, 3vw, 32px);
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .masthead-meta {
@@ -418,13 +417,15 @@ main.main {
   border-radius: var(--r-md);
   background: var(--surface);
   overflow: hidden;
+  width: 100%;
 }
 
 .ticker-cell {
-  padding: 8px 10px;
+  padding: 10px 14px;
   border-right: 1px solid var(--line2);
   display: grid;
-  gap: 2px;
+  gap: 3px;
+  min-width: 0;
 }
 
 .ticker-cell:last-child {
@@ -433,10 +434,9 @@ main.main {
 
 .ticker-name {
   font-size: 13px;
-  color: var(--fg3);
+  font-weight: 500;
+  color: var(--fg2);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .ticker-price {
@@ -1161,10 +1161,15 @@ input[type="range"] {
     border-top: 1px solid var(--line2);
   }
   .ticker-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
   }
   .ticker-cell {
-    border-bottom: 1px solid var(--line2);
+    flex: 0 0 156px;
+    scroll-snap-align: start;
+    border-bottom: none;
   }
   .level-matrix,
   .dual-reminders,
@@ -2037,26 +2042,25 @@ main.main,
 }
 
 .key-levels-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 10px;
   margin-bottom: 18px;
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
 }
 
 .key-level-pill {
   appearance: none;
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  min-height: 44px;
-  padding: 6px 12px;
-  background: var(--sunk);
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 14px;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   font-size: 13.5px;
   color: var(--fg);
   font-variant-numeric: tabular-nums;
@@ -2077,13 +2081,145 @@ main.main,
   color: var(--bear);
 }
 
-/* 波浪專區 */
+/* 去嵌套框線：卡片內層 KPI 與子方塊改採表面色階與細分隔線 */
+.card .kpi-card,
+.risk-step-card .kpi-card,
+.risk-sync-card .kpi-card,
+.wave-section-card .kpi-card,
+.card .metric-card-v2,
+.wave-section-card .mini-concept-card {
+  background: var(--sunk);
+  border: none;
+  border-top: 2px solid var(--line2);
+  border-radius: var(--r-sm);
+  box-shadow: none;
+  padding: 12px 14px;
+}
+
+.risk-step-card h2,
+.risk-sync-card h2,
+.wave-section-card h2 {
+  font-family: var(--sans);
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0 0 12px;
+  color: var(--fg);
+}
+
+.risk-sync-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.risk-caliber-note {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--fg2);
+  line-height: 1.5;
+}
+
+.accordion-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.accordion-card > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 14px 18px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--fg);
+  background: var(--surface);
+  transition: background 150ms var(--ease);
+}
+
+.accordion-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.accordion-card > summary:hover {
+  background: var(--sunk);
+}
+
+.accordion-summary-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg2);
+}
+
+.accordion-caret {
+  display: inline-block;
+  transition: transform 160ms var(--ease);
+}
+
+.accordion-card[open] > summary .accordion-caret {
+  transform: rotate(90deg);
+}
+
+.accordion-card > summary + .accordion-body {
+  border-top: 1px solid var(--line2);
+  padding: 16px 18px;
+}
+
+.accordion-body .risk-step-card {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line2);
+  border-radius: 0;
+  padding: 0 0 18px;
+  margin-bottom: 18px;
+}
+
+.accordion-body .risk-step-card:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+/* 波浪專區：桌機雙欄工作台 ＋ 連體分段開關 */
+.wave-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+
+.wave-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+
 .wave-section-card {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   padding: 18px 20px;
   margin-bottom: 18px;
+}
+
+.wave-workbench .wave-section-card,
+.wave-bottom-grid .wave-section-card {
+  margin-bottom: 0;
 }
 
 .wave-mode-bar {
@@ -2093,6 +2229,38 @@ main.main,
   align-items: center;
   gap: 10px;
   margin-bottom: 14px;
+}
+
+.wave-segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--sunk);
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.wave-seg-btn {
+  appearance: none;
+  border: none;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg2);
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 150ms var(--ease), color 150ms var(--ease);
+}
+
+.wave-seg-btn:last-child {
+  border-right: none;
+}
+
+.wave-seg-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .wave-alert-danger {
@@ -2118,7 +2286,8 @@ main.main,
 }
 
 .wave-svg-box {
-  background: var(--bg);
+  background: var(--sunk);
+  border: 1px solid var(--line2);
   border-radius: var(--r-md);
   padding: 12px;
   margin: 12px 0;
@@ -2139,7 +2308,8 @@ main.main,
   min-height: 48px;
   padding: 10px 12px;
   background: var(--sunk);
-  border: 1px solid var(--line);
+  border: none;
+  border-left: 2px solid var(--line);
   border-radius: var(--r-sm);
   cursor: pointer;
   margin-bottom: 8px;
@@ -2155,6 +2325,10 @@ main.main,
 .wave-faq-item {
   border-bottom: 1px solid var(--line2);
   padding: 4px 0;
+}
+
+.wave-faq-item:last-child {
+  border-bottom: none;
 }
 
 .wave-faq-item summary {
@@ -2173,6 +2347,13 @@ main.main,
   font-size: 13.5px;
   color: var(--fg2);
   line-height: 1.6;
+}
+
+@media (max-width: 1024px) {
+  .wave-workbench,
+  .wave-bottom-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 767px) {
@@ -2201,14 +2382,35 @@ main.main,
     white-space: nowrap;
   }
   .key-levels-strip {
+    display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
+    scroll-snap-type: x mandatory;
     -webkit-overflow-scrolling: touch;
   }
   .key-level-pill {
-    flex: none;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 152px;
+    scroll-snap-align: start;
   }
+  .wave-segmented {
+    width: 100%;
+  }
+  .wave-seg-btn {
+    flex: 1;
+    min-height: 44px;
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  .risk-sync-card,
   .wave-section-card {
+    padding: 14px;
+  }
+  .accordion-card > summary {
+    padding: 12px 14px;
+  }
+  .accordion-card > summary + .accordion-body {
     padding: 14px;
   }
 }
