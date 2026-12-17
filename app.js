@@ -25,10 +25,14 @@
   let expandedChapterId = null;
   let selectedRadarPrice = null;
 
-  // Local-First 風控試算狀態
+  // Local-First 風控試算與真實持倉壓測狀態
   let stressMarketPct = -10;
   let stressExtraRepay = 0;
   let stressBeta2x = true;
+  let syncedStressPct = -10;
+  let syncedStressRepay = 0;
+  let syncedStressBeta2x = true;
+  let riskSimOpenOverride = null;
 
   function defaultRiskSim() {
     return {
@@ -916,11 +920,11 @@
     const resNearest = nearLvlsPre.filter((l) => l.type === "resistance")[0] || null;
 
     const stripCapsules = [
-      { label: "失效防守線", price: brief.playbook.invalidationLevel.price, tone: "is-danger" },
+      brief.playbook.invalidationLevel?.price > 0 ? { label: "失效防守線", price: brief.playbook.invalidationLevel.price, tone: "is-danger" } : null,
       supNearest ? { label: "最近支撐", price: supNearest.price, tone: "is-good" } : null,
-      { label: "當日基準", price: Math.round(brief.radar.anchorPrice), tone: "" },
+      brief.radar.anchorPrice > 0 ? { label: "當日基準", price: Math.round(brief.radar.anchorPrice), tone: "" } : null,
       resNearest ? { label: "最近壓力", price: resNearest.price, tone: "" } : null,
-      { label: "第一上檔目標", price: brief.playbook.firstTargetUp.price, tone: "is-danger" }
+      brief.playbook.firstTargetUp?.price > 0 ? { label: "第一上檔目標", price: brief.playbook.firstTargetUp.price, tone: "is-danger" } : null
     ].filter(Boolean);
 
     root.appendChild(
@@ -1200,6 +1204,7 @@
     const invPrice = Number(brief?.playbook?.invalidationLevel?.price || 0);
     const anchorPrice = Number(brief?.radar?.anchorPrice || brief?.anchorClose || 0);
     const invShockPct = invPrice > 0 && anchorPrice > 0 ? Math.round(((invPrice - anchorPrice) / anchorPrice) * 1000) / 10 : -5.0;
+    const hasSyncedFinance = Boolean(financeData && financeData.summary);
 
     const fileInput = el("input", { type: "file", accept: "application/json", hidden: "", onChange: (e) => handleSeedFileImport(e.target.files?.[0]) });
     const savedId = getSavedSpreadsheetId();
@@ -1210,7 +1215,11 @@
         el("div", { className: "signal-head", style: "flex-wrap:wrap;" }, [
           el("div", null, [
             el("h1", { textContent: "個人資產與質押維持率風控台" }),
-            el("p", { textContent: "免登入即可於本機完成 3 步驟部位試算、極端下跌壓測與減碼紅線檢核。" })
+            el("p", {
+              textContent: hasSyncedFinance
+                ? "已載入同步持倉與借款明細，下方提供真實部位壓測與可折疊假設情境試算。"
+                : "免登入即可於本機完成 3 步驟部位試算、極端下跌壓測與減碼紅線檢核。"
+            })
           ]),
           el("div", { className: "lesson-actions" }, [
             el("button", {
@@ -1218,6 +1227,7 @@
               onClick: () => {
                 riskSim = { stockWan: "180", cashWan: "25", debtWan: "50", lev2xPct: "45", isSample: true, updatedAt: null };
                 stressMarketPct = -10;
+                riskSimOpenOverride = true;
                 saveLocalRiskSim(riskSim);
                 renderAssets();
                 showToast("已載入範例部位至本機暫存");
@@ -1259,158 +1269,173 @@
       ])
     );
 
-    const stockIn = el("input", { type: "text", inputmode: "decimal", id: "risk-stock-wan", value: String(riskSim.stockWan || ""), placeholder: "例：180" });
-    const cashIn = el("input", { type: "text", inputmode: "decimal", id: "risk-cash-wan", value: String(riskSim.cashWan || ""), placeholder: "例：25" });
-    const debtIn = el("input", { type: "text", inputmode: "decimal", id: "risk-debt-wan", value: String(riskSim.debtWan || ""), placeholder: "例：50" });
-    const levIn = el("input", { type: "text", inputmode: "decimal", id: "risk-lev-pct", value: String(riskSim.lev2xPct || "0"), placeholder: "例：45" });
-
-    const step3Box = el("div", { id: "risk-step3-output" });
-    const stressOutBox = el("div", { className: "grid-3", style: "margin-top:12px;margin-bottom:0;" });
-    const pctLabel = el("strong", { className: "num", textContent: (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%" });
-    const repayLabel = el("strong", { className: "num", textContent: stressExtraRepay + " 萬元" });
-
-    function computeAndRenderRiskOutputs() {
-      const stock = Math.max(0, parseFloat(stockIn.value) || 0);
-      const cash = Math.max(0, parseFloat(cashIn.value) || 0);
-      const debt = Math.max(0, parseFloat(debtIn.value) || 0);
-      const levPct = Math.min(100, Math.max(0, parseFloat(levIn.value) || 0));
-      const netWan = stock + cash - debt;
-      const baseRatio = debt > 0 ? (stock / debt) * 100 : 999;
-
-      const mPct = stressMarketPct / 100;
-      const levShare = levPct / 100;
-      const f2x = stressBeta2x ? Math.max(0.05, 1 + mPct * 2) : Math.max(0.05, 1 + mPct);
-      const f1x = Math.max(0.1, 1 + mPct);
-      const simStock = stock * (levShare * f2x + (1 - levShare) * f1x);
-      const drawdownWan = stock - simStock;
-      const simDebt = Math.max(0, debt - stressExtraRepay);
-      const simRatio = simDebt > 0 ? (simStock / simDebt) * 100 : 999;
-      const simNetWan = simStock + cash - simDebt;
-
-      stressOutBox.innerHTML = "";
-      stressOutBox.appendChild(el("div", { className: "kpi-card" }, [
-        el("div", { className: "kpi-label", textContent: "情境預估回撤金額" }),
-        el("div", { className: "kpi-val num " + (drawdownWan > 0 ? "text-bear" : "text-bull"), textContent: (drawdownWan >= 0 ? "-" : "+") + Math.abs(drawdownWan).toFixed(1) + " 萬元" }),
-        el("div", { className: "kpi-sub num", textContent: `壓測後股票市值 ${simStock.toFixed(1)} 萬元` })
-      ]));
-      stressOutBox.appendChild(el("div", { className: "kpi-card" }, [
-        el("div", { className: "kpi-label", textContent: "模擬維持率（追繳線 130%）" }),
-        el("div", { className: "kpi-val num " + (simRatio >= 200 ? "text-bear" : simRatio >= 140 ? "text-amber" : "text-bull"), textContent: simDebt > 0 ? simRatio.toFixed(1) + "%" : "無借款" }),
-        el("div", { className: "kpi-sub num", textContent: simDebt > 0 ? `模擬負債 ${simDebt.toFixed(1)} 萬元` : "無斷頭追繳風險" })
-      ]));
-      stressOutBox.appendChild(el("div", { className: "kpi-card" }, [
-        el("div", { className: "kpi-label", textContent: "模擬後淨資產" }),
-        el("div", { className: "kpi-val num", textContent: simNetWan.toFixed(1) + " 萬元" }),
-        el("div", { className: "kpi-sub num", textContent: `含預備金 ${cash.toFixed(1)} 萬元` })
-      ]));
-
-      const maxLoss1Pct = Math.max(0, netWan * 0.01);
-      const maxLoss2Pct = Math.max(0, netWan * 0.02);
-      const riskLight = debt === 0 ? "安全（無槓桿借款）" : baseRatio >= 200 ? "安全（>= 200%）" : baseRatio >= 140 ? "注意警戒（140% 至 199%）" : "高危追繳區（< 140%）";
-      const riskTone = debt === 0 || baseRatio >= 200 ? "tone-green" : baseRatio >= 140 ? "tone-amber" : "tone-red";
-      const invLineText = invPrice > 0 ? `${Number(invPrice).toLocaleString("zh-TW")} 點` : "今日結構失效防守線";
-
-      step3Box.innerHTML = "";
-      step3Box.appendChild(el("div", { className: "grid-3", style: "margin-bottom:0;" }, [
-        el("div", { className: "kpi-card" }, [
-          el("div", { className: "kpi-label", textContent: "衛星單筆最大可承受虧損（1% 至 2%）" }),
-          el("div", { className: "kpi-val num", textContent: `${maxLoss1Pct.toFixed(2)} 至 ${maxLoss2Pct.toFixed(2)} 萬元` }),
-          el("div", { className: "kpi-sub num", textContent: `基準淨資產 ${netWan.toFixed(1)} 萬元` })
-        ]),
-        el("div", { className: "kpi-card" }, [
-          el("div", { className: "kpi-label", textContent: "目前槓桿風險燈號" }),
-          el("div", { style: "margin:4px 0;" }, [el("span", { className: "tag " + riskTone, textContent: riskLight })]),
-          el("div", { className: "kpi-sub num", textContent: debt > 0 ? `目前維持率 ${baseRatio.toFixed(1)}%` : "無質押借款壓力" })
-        ]),
-        el("div", { className: "kpi-card" }, [
-          el("div", { className: "kpi-label", textContent: "紀律減碼紅線" }),
-          el("div", { className: "kpi-val num text-bull", textContent: invLineText }),
-          el("div", { className: "kpi-sub", textContent: `跌破 ${invLineText} 且 3 日站不回，或維持率逼近 145% 須分批降正二。` })
-        ])
-      ]));
+    function fmtWanSafe(ntdVal) {
+      const n = Number(ntdVal);
+      if (!Number.isFinite(n)) return "0.0 萬元";
+      return (n / 10000).toFixed(1) + " 萬元";
     }
 
-    function syncRiskInputsToStorage() {
-      riskSim.stockWan = stockIn.value;
-      riskSim.cashWan = cashIn.value;
-      riskSim.debtWan = debtIn.value;
-      riskSim.lev2xPct = levIn.value;
-      saveLocalRiskSim(riskSim);
-      computeAndRenderRiskOutputs();
-    }
-    [stockIn, cashIn, debtIn, levIn].forEach((inp) => inp.addEventListener("input", syncRiskInputsToStorage));
+    const isLeveragedHolding = (item) => /(00631L|00685L|00675L|正2|正二)/i.test(String(item?.code || "") + " " + String(item?.name || ""));
 
-    root.appendChild(
-      el("div", { className: "risk-step-card" }, [
-        el("h2", { style: "margin:0 0 10px;", textContent: "Step 1 · 輸入部位與現金參數" }),
-        el("div", { className: "grid-4", style: "margin-bottom:0;" }, [
-          el("div", { className: "field" }, [el("label", { for: "risk-stock-wan", textContent: "股票總市值" }), el("div", { className: "field-unit-wrap" }, [stockIn, el("span", { className: "field-unit", textContent: "萬元" })])]),
-          el("div", { className: "field" }, [el("label", { for: "risk-cash-wan", textContent: "現金預備金" }), el("div", { className: "field-unit-wrap" }, [cashIn, el("span", { className: "field-unit", textContent: "萬元" })])]),
-          el("div", { className: "field" }, [el("label", { for: "risk-debt-wan", textContent: "質押或槓桿借款" }), el("div", { className: "field-unit-wrap" }, [debtIn, el("span", { className: "field-unit", textContent: "萬元" })])]),
-          el("div", { className: "field" }, [el("label", { for: "risk-lev-pct", textContent: "正二（兩倍槓桿）佔比" }), el("div", { className: "field-unit-wrap" }, [levIn, el("span", { className: "field-unit", textContent: "%" })])])
-        ])
-      ])
-    );
+    if (hasSyncedFinance) {
+      const fin = financeData;
+      const sum = fin.summary;
+      const col = fin.collateralAndMargin || {};
+      const stockNtd = Math.max(0, Number(sum.stockAssets || 0));
+      const cashNtd = Math.max(0, Number(fin.cashflow?.emergencyFund || 0));
+      const pledgeDebtNtd = Math.max(0, Number(fin.loans?.pledgeTotal || 0));
+      const totalDebtNtd = Math.max(0, Number(sum.totalDebt || 0));
+      const netWorthNtd = Number(sum.netWorth || (stockNtd + cashNtd - totalDebtNtd));
+      const collateralNtd = Math.max(0, Number(col.totalCollateralValue || 0));
+      const baseMaintPct = pledgeDebtNtd > 0 && Number.isFinite(col.maintenanceRatioPct) ? Number(col.maintenanceRatioPct) : null;
 
-    const rangeMarket = el("input", {
-      type: "range", min: "-40", max: "30", step: "1", value: String(stressMarketPct), "aria-label": "模擬大盤漲跌幅",
-      onInput: (e) => { stressMarketPct = Number(e.target.value); pctLabel.textContent = (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%"; computeAndRenderRiskOutputs(); }
-    });
+      const levStockNtd = (fin.holdings || []).reduce((acc, h) => acc + (isLeveragedHolding(h) ? Math.max(0, Number(h.marketValue || 0)) : 0), 0);
+      const levSharePct = stockNtd > 0 ? Math.min(100, Math.round((levStockNtd / stockNtd) * 100)) : 0;
 
-    root.appendChild(
-      el("div", { className: "risk-step-card" }, [
-        el("div", { className: "stage-head" }, [
-          el("h2", { style: "margin:0;", textContent: "Step 2 · 情境壓力測試（含戰情失效線連動）" }),
-          el("div", { className: "lesson-actions" }, [
-            el("button", { className: "btn ghost sm", type: "button", textContent: "-10%", onClick: () => { stressMarketPct = -10; rangeMarket.value = "-10"; pctLabel.textContent = "-10%"; computeAndRenderRiskOutputs(); } }),
-            el("button", { className: "btn ghost sm", type: "button", textContent: "-20%", onClick: () => { stressMarketPct = -20; rangeMarket.value = "-20"; pctLabel.textContent = "-20%"; computeAndRenderRiskOutputs(); } }),
-            el("button", {
-              className: "btn sm", type: "button", textContent: invPrice > 0 ? `連動今日失效線 (${invShockPct}%)` : "連動今日失效線",
-              onClick: () => { stressMarketPct = invShockPct; rangeMarket.value = String(Math.max(-40, Math.min(30, Math.round(invShockPct)))); pctLabel.textContent = (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%"; computeAndRenderRiskOutputs(); }
+      const syncedStressOutBox = el("div", { className: "grid-3", id: "risk-synced-stress-out", style: "margin-top:12px;margin-bottom:0;" });
+      const syncedPctLabel = el("strong", { className: "num", textContent: (syncedStressPct >= 0 ? "+" : "") + syncedStressPct + "%" });
+      const syncedRepayLabel = el("strong", { className: "num", textContent: syncedStressRepay + " 萬元" });
+      const syncedCaliberEl = el("p", { className: "risk-caliber-note", id: "risk-synced-caliber-note" });
+
+      function computeSyncedStress() {
+        const mPct = syncedStressPct / 100;
+        const f2x = syncedStressBeta2x ? Math.max(0.05, 1 + mPct * 2) : Math.max(0.05, 1 + mPct);
+        const f1x = Math.max(0.1, 1 + mPct);
+
+        const base1xNtd = Math.max(0, stockNtd - levStockNtd);
+        const simStockNtd = levStockNtd * f2x + base1xNtd * f1x;
+        const drawdownNtd = stockNtd - simStockNtd;
+
+        const hasSeparateCollateral = collateralNtd > 0 && pledgeDebtNtd > 0;
+        let simCollateralNtd = 0;
+        if (hasSeparateCollateral) {
+          if (Array.isArray(col.items) && col.items.length) {
+            simCollateralNtd = col.items.reduce((acc, item) => {
+              const v = Math.max(0, Number(item.value || 0));
+              return acc + (isLeveragedHolding(item) ? v * f2x : v * f1x);
+            }, 0);
+          } else {
+            simCollateralNtd = stockNtd > 0 ? collateralNtd * (simStockNtd / stockNtd) : collateralNtd * f1x;
+          }
+        } else {
+          simCollateralNtd = simStockNtd;
+        }
+
+        const debtNumeratorBase = hasSeparateCollateral ? pledgeDebtNtd : totalDebtNtd;
+        const simDebtNtd = Math.max(0, debtNumeratorBase - syncedStressRepay * 10000);
+        const simTotalDebtAllNtd = Math.max(0, totalDebtNtd - syncedStressRepay * 10000);
+        const simNetNtd = simStockNtd + cashNtd - simTotalDebtAllNtd;
+
+        const hasDebt = debtNumeratorBase > 0 && simDebtNtd > 0;
+        const simRatio = hasDebt ? (simCollateralNtd / simDebtNtd) * 100 : null;
+        const ratioValid = simRatio !== null && Number.isFinite(simRatio);
+
+        syncedStressOutBox.innerHTML = "";
+        syncedStressOutBox.appendChild(el("div", { className: "kpi-card" }, [
+          el("div", { className: "kpi-label", textContent: "真實持倉情境回撤" }),
+          el("div", { className: "kpi-val num " + (drawdownNtd > 0 ? "text-bear" : "text-bull"), textContent: (drawdownNtd >= 0 ? "-" : "+") + (Math.abs(drawdownNtd) / 10000).toFixed(1) + " 萬元" }),
+          el("div", { className: "kpi-sub num", textContent: `壓測後總市值 ${fmtWanSafe(simStockNtd)}` })
+        ]));
+        syncedStressOutBox.appendChild(el("div", { className: "kpi-card" }, [
+          el("div", { className: "kpi-label", textContent: "壓測後維持率（追繳線 130%）" }),
+          el("div", {
+            className: "kpi-val num " + (!ratioValid ? "text-bear" : simRatio >= 200 ? "text-bear" : simRatio >= 140 ? "text-amber" : "text-bull"),
+            textContent: ratioValid ? simRatio.toFixed(1) + "%" : "無借款／—"
+          }),
+          el("div", {
+            className: "kpi-sub num",
+            textContent: ratioValid
+              ? `擔保市值 ${fmtWanSafe(simCollateralNtd)} ÷ 借款 ${fmtWanSafe(simDebtNtd)}`
+              : "目前無待計算之質押／槓桿借款"
+          })
+        ]));
+        syncedStressOutBox.appendChild(el("div", { className: "kpi-card" }, [
+          el("div", { className: "kpi-label", textContent: "壓測後淨資產" }),
+          el("div", { className: "kpi-val num", textContent: fmtWanSafe(simNetNtd) }),
+          el("div", { className: "kpi-sub num", textContent: `含預備金 ${fmtWanSafe(cashNtd)}` })
+        ]));
+
+        const approxNote = syncedStressBeta2x ? "正二部位採大盤漲跌幅 2 倍單向近似估算" : "全持倉暫以大盤 1 倍估算";
+        if (totalDebtNtd <= 0) {
+          syncedCaliberEl.textContent = `計算口徑：目前總借款為 0（安全顯示「無借款／—」）；${approxNote}。`;
+        } else if (hasSeparateCollateral) {
+          syncedCaliberEl.textContent = `計算口徑：壓測後擔保品市值 ÷ 質押借款（追繳線 130%）；${approxNote}。`;
+        } else {
+          syncedCaliberEl.textContent = `計算口徑：此試算表未分拆擔保品，以「壓測後股票總市值 ÷ 總借款」近似估算；${approxNote}。`;
+        }
+      }
+
+      const syncedRangePct = el("input", {
+        type: "range", min: "-40", max: "30", step: "1", value: String(syncedStressPct), "aria-label": "真實持倉模擬大盤漲跌幅",
+        onInput: (e) => { syncedStressPct = Number(e.target.value); syncedPctLabel.textContent = (syncedStressPct >= 0 ? "+" : "") + syncedStressPct + "%"; computeSyncedStress(); }
+      });
+
+      root.appendChild(
+        el("div", { className: "risk-sync-card", id: "risk-synced-overview" }, [
+          el("div", { className: "stage-head" }, [
+            el("h2", { textContent: "個人已同步資產與維持率即時總覽" }),
+            el("span", {
+              className: "tag num " + (baseMaintPct === null ? "tone-green" : baseMaintPct >= 200 ? "tone-green" : baseMaintPct >= 140 ? "tone-amber" : "tone-red"),
+              textContent: baseMaintPct !== null ? `即時維持率 ${baseMaintPct.toFixed(1)}%` : "無質押借款"
             })
+          ]),
+          el("div", { className: "grid-4" }, [
+            el("div", { className: "kpi-card" }, [
+              el("div", { className: "kpi-label", textContent: "股票總市值" }),
+              el("div", { className: "kpi-val num", textContent: fmtWanSafe(stockNtd) }),
+              el("div", { className: "kpi-sub num", textContent: `正二槓桿佔比 ${levSharePct}%` })
+            ]),
+            el("div", { className: "kpi-card" }, [
+              el("div", { className: "kpi-label", textContent: "現金預備金" }),
+              el("div", { className: "kpi-val num", textContent: fmtWanSafe(cashNtd) }),
+              el("div", { className: "kpi-sub num", textContent: "緊急防守與補維持率緩衝" })
+            ]),
+            el("div", { className: "kpi-card" }, [
+              el("div", { className: "kpi-label", textContent: "總借款／質押" }),
+              el("div", { className: "kpi-val num", textContent: fmtWanSafe(totalDebtNtd) }),
+              el("div", { className: "kpi-sub num", textContent: pledgeDebtNtd > 0 ? `質押借款 ${fmtWanSafe(pledgeDebtNtd)}` : "無質押借款" })
+            ]),
+            el("div", { className: "kpi-card" }, [
+              el("div", { className: "kpi-label", textContent: "淨資產與維持率" }),
+              el("div", { className: "kpi-val num", textContent: baseMaintPct !== null ? baseMaintPct.toFixed(1) + "%" : "無借款／—" }),
+              el("div", { className: "kpi-sub num", textContent: `個人淨資產 ${fmtWanSafe(netWorthNtd)}` })
+            ])
+          ]),
+          el("div", { style: "padding-top:14px; border-top:1px solid var(--line2);" }, [
+            el("div", { className: "stage-head" }, [
+              el("h2", { style: "margin:0; font-size:1rem;", textContent: "真實持倉情境壓力測試" }),
+              el("div", { className: "lesson-actions" }, [
+                el("button", { className: "btn ghost sm", type: "button", textContent: "-10%", onClick: () => { syncedStressPct = -10; syncedRangePct.value = "-10"; syncedPctLabel.textContent = "-10%"; computeSyncedStress(); } }),
+                el("button", { className: "btn ghost sm", type: "button", textContent: "-20%", onClick: () => { syncedStressPct = -20; syncedRangePct.value = "-20"; syncedPctLabel.textContent = "-20%"; computeSyncedStress(); } }),
+                el("button", {
+                  className: "btn sm", type: "button", textContent: invPrice > 0 ? `連動今日失效線 (${invShockPct}%)` : "連動今日失效線",
+                  onClick: () => { syncedStressPct = invShockPct; syncedRangePct.value = String(Math.max(-40, Math.min(30, Math.round(invShockPct)))); syncedPctLabel.textContent = (syncedStressPct >= 0 ? "+" : "") + syncedStressPct + "%"; computeSyncedStress(); }
+                })
+              ])
+            ]),
+            el("div", { className: "grid-2", style: "margin-bottom:8px;" }, [
+              el("div", { className: "field" }, [el("label", null, ["模擬大盤漲跌幅：", syncedPctLabel]), syncedRangePct]),
+              el("div", { className: "field" }, [
+                el("label", null, ["模擬額外還款：", syncedRepayLabel]),
+                el("input", { type: "range", min: "0", max: "100", step: "5", value: String(syncedStressRepay), "aria-label": "真實持倉模擬額外還款", onInput: (e) => { syncedStressRepay = Number(e.target.value); syncedRepayLabel.textContent = syncedStressRepay + " 萬元"; computeSyncedStress(); } })
+              ])
+            ]),
+            el("label", { className: "check-item", style: "margin:0;" }, [
+              el("input", { type: "checkbox", checked: syncedStressBeta2x ? "" : null, onChange: (e) => { syncedStressBeta2x = e.target.checked; computeSyncedStress(); } }),
+              el("span", { textContent: "正二部位採大盤漲跌幅 2 倍單向近似估算（原型部位以 1 倍估算）" })
+            ]),
+            syncedStressOutBox,
+            syncedCaliberEl
           ])
-        ]),
-        el("div", { className: "grid-2", style: "margin-bottom:8px;" }, [
-          el("div", { className: "field" }, [el("label", null, ["模擬大盤漲跌幅：", pctLabel]), rangeMarket]),
-          el("div", { className: "field" }, [
-            el("label", null, ["模擬額外還款：", repayLabel]),
-            el("input", { type: "range", min: "0", max: "100", step: "5", value: String(stressExtraRepay), "aria-label": "模擬額外還款", onInput: (e) => { stressExtraRepay = Number(e.target.value); repayLabel.textContent = stressExtraRepay + " 萬元"; computeAndRenderRiskOutputs(); } })
-          ])
-        ]),
-        el("label", { className: "check-item", style: "margin:0;" }, [
-          el("input", { type: "checkbox", checked: stressBeta2x ? "" : null, onChange: (e) => { stressBeta2x = e.target.checked; computeAndRenderRiskOutputs(); } }),
-          el("span", { textContent: "正二部位以大盤漲跌幅 2 倍單向估算（原型部位以 1 倍估算）" })
-        ]),
-        stressOutBox
-      ])
-    );
-
-    root.appendChild(
-      el("div", { className: "risk-step-card" }, [
-        el("h2", { style: "margin:0 0 10px;", textContent: "Step 3 · 風險輸出與紀律減碼紅線" }),
-        step3Box
-      ])
-    );
-
-    computeAndRenderRiskOutputs();
-
-    root.appendChild(
-      el("div", { className: "card" }, [
-        el("h3", { textContent: "進階：連接個人 Google 試算表" }),
-        el("div", { style: "display:flex; gap:8px; flex-wrap:wrap; align-items:center;" }, [
-          el("div", { className: "field", style: "flex:1; min-width:220px;" }, [sheetUrlInput]),
-          el("button", { className: "btn ghost sm", type: "button", "data-sync-action": "save-sync-sheets", disabled: isSyncingSheet ? "" : null, textContent: isSyncingSheet ? "同步中..." : "儲存並同步試算表" })
         ])
-      ])
-    );
+      );
+      computeSyncedStress();
 
-    if (financeData && financeData.summary) {
-      const fin = financeData, sum = fin.summary, col = fin.collateralAndMargin;
       root.appendChild(
         el("div", { className: "card" }, [
           el("div", { className: "stage-head" }, [
             el("h2", { textContent: "已同步持倉明細（來自試算表／JSON）" }),
-            el("span", { className: "tag tone-blue num", textContent: `淨資產 ${fmtNTD(sum.netWorth)} · 維持率 ${col.maintenanceRatioPct.toFixed(2)}%` })
+            el("span", { className: "tag tone-blue num", textContent: `淨資產 ${fmtNTD(sum.netWorth)} · 維持率 ${pledgeDebtNtd > 0 ? col.maintenanceRatioPct.toFixed(1) + "%" : "無借款／—"}` })
           ]),
           el("div", { className: "table-scroll-shell" }, [
             el("div", { className: "table-scroll-hint", textContent: "← 左右滑動查看完整欄位 →" }),
@@ -1431,6 +1456,188 @@
         ])
       );
     }
+
+    const stockIn = el("input", { type: "text", inputmode: "decimal", id: "risk-stock-wan", value: String(riskSim.stockWan || ""), placeholder: "例：180" });
+    const cashIn = el("input", { type: "text", inputmode: "decimal", id: "risk-cash-wan", value: String(riskSim.cashWan || ""), placeholder: "例：25" });
+    const debtIn = el("input", { type: "text", inputmode: "decimal", id: "risk-debt-wan", value: String(riskSim.debtWan || ""), placeholder: "例：50" });
+    const levIn = el("input", { type: "text", inputmode: "decimal", id: "risk-lev-pct", value: String(riskSim.lev2xPct || "0"), placeholder: "例：45" });
+
+    const step3Box = el("div", { id: "risk-step3-output" });
+    const stressOutBox = el("div", { className: "grid-3", style: "margin-top:12px;margin-bottom:0;" });
+    const pctLabel = el("strong", { className: "num", textContent: (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%" });
+    const repayLabel = el("strong", { className: "num", textContent: stressExtraRepay + " 萬元" });
+
+    function computeAndRenderRiskOutputs() {
+      const stock = Math.max(0, parseFloat(stockIn.value) || 0);
+      const cash = Math.max(0, parseFloat(cashIn.value) || 0);
+      const debt = Math.max(0, parseFloat(debtIn.value) || 0);
+      const levPct = Math.min(100, Math.max(0, parseFloat(levIn.value) || 0));
+      const netWan = stock + cash - debt;
+      const baseRatio = debt > 0 ? (stock / debt) * 100 : null;
+
+      const mPct = stressMarketPct / 100;
+      const levShare = levPct / 100;
+      const f2x = stressBeta2x ? Math.max(0.05, 1 + mPct * 2) : Math.max(0.05, 1 + mPct);
+      const f1x = Math.max(0.1, 1 + mPct);
+      const simStock = stock * (levShare * f2x + (1 - levShare) * f1x);
+      const drawdownWan = stock - simStock;
+      const simDebt = Math.max(0, debt - stressExtraRepay);
+      const simRatio = simDebt > 0 ? (simStock / simDebt) * 100 : null;
+      const simRatioValid = simRatio !== null && Number.isFinite(simRatio);
+      const simNetWan = simStock + cash - simDebt;
+
+      stressOutBox.innerHTML = "";
+      stressOutBox.appendChild(el("div", { className: "kpi-card" }, [
+        el("div", { className: "kpi-label", textContent: "情境預估回撤金額" }),
+        el("div", { className: "kpi-val num " + (drawdownWan > 0 ? "text-bear" : "text-bull"), textContent: (drawdownWan >= 0 ? "-" : "+") + Math.abs(drawdownWan).toFixed(1) + " 萬元" }),
+        el("div", { className: "kpi-sub num", textContent: `壓測後股票市值 ${simStock.toFixed(1)} 萬元` })
+      ]));
+      stressOutBox.appendChild(el("div", { className: "kpi-card" }, [
+        el("div", { className: "kpi-label", textContent: "模擬維持率（追繳線 130%）" }),
+        el("div", { className: "kpi-val num " + (!simRatioValid ? "text-bear" : simRatio >= 200 ? "text-bear" : simRatio >= 140 ? "text-amber" : "text-bull"), textContent: simRatioValid ? simRatio.toFixed(1) + "%" : "無借款／—" }),
+        el("div", { className: "kpi-sub num", textContent: simDebt > 0 ? `模擬負債 ${simDebt.toFixed(1)} 萬元` : "無斷頭追繳風險" })
+      ]));
+      stressOutBox.appendChild(el("div", { className: "kpi-card" }, [
+        el("div", { className: "kpi-label", textContent: "模擬後淨資產" }),
+        el("div", { className: "kpi-val num", textContent: simNetWan.toFixed(1) + " 萬元" }),
+        el("div", { className: "kpi-sub num", textContent: `含預備金 ${cash.toFixed(1)} 萬元` })
+      ]));
+
+      const maxLoss1Pct = Math.max(0, netWan * 0.01);
+      const maxLoss2Pct = Math.max(0, netWan * 0.02);
+      const riskLight = baseRatio === null ? "安全（無槓桿借款）" : baseRatio >= 200 ? "安全（>= 200%）" : baseRatio >= 140 ? "注意警戒（140% 至 199%）" : "高危追繳區（< 140%）";
+      const riskTone = baseRatio === null || baseRatio >= 200 ? "tone-green" : baseRatio >= 140 ? "tone-amber" : "tone-red";
+      const invLineText = invPrice > 0 ? `${Number(invPrice).toLocaleString("zh-TW")} 點` : "今日結構失效防守線";
+
+      step3Box.innerHTML = "";
+      step3Box.appendChild(el("div", { className: "grid-3", style: "margin-bottom:0;" }, [
+        el("div", { className: "kpi-card" }, [
+          el("div", { className: "kpi-label", textContent: "衛星單筆最大可承受虧損（1% 至 2%）" }),
+          el("div", { className: "kpi-val num", textContent: `${maxLoss1Pct.toFixed(2)} 至 ${maxLoss2Pct.toFixed(2)} 萬元` }),
+          el("div", { className: "kpi-sub num", textContent: `基準淨資產 ${netWan.toFixed(1)} 萬元` })
+        ]),
+        el("div", { className: "kpi-card" }, [
+          el("div", { className: "kpi-label", textContent: "目前槓桿風險燈號" }),
+          el("div", { style: "margin:4px 0;" }, [el("span", { className: "tag " + riskTone, textContent: riskLight })]),
+          el("div", { className: "kpi-sub num", textContent: baseRatio !== null ? `目前維持率 ${baseRatio.toFixed(1)}%` : "無借款／—" })
+        ]),
+        el("div", { className: "kpi-card" }, [
+          el("div", { className: "kpi-label", textContent: "紀律減碼紅線" }),
+          el("div", { className: "kpi-val num text-bull", textContent: invLineText }),
+          el("div", { className: "kpi-sub", textContent: `跌破 ${invLineText} 且 3 日站不回，或維持率逼近 145% 須分批降正二。` })
+        ])
+      ]));
+    }
+
+    function syncRiskInputsToStorage() {
+      riskSim.stockWan = stockIn.value;
+      riskSim.cashWan = cashIn.value;
+      riskSim.debtWan = debtIn.value;
+      riskSim.lev2xPct = levIn.value;
+      saveLocalRiskSim(riskSim);
+      computeAndRenderRiskOutputs();
+    }
+    [stockIn, cashIn, debtIn, levIn].forEach((inp) => inp.addEventListener("input", syncRiskInputsToStorage));
+
+    const rangeMarket = el("input", {
+      type: "range", min: "-40", max: "30", step: "1", value: String(stressMarketPct), "aria-label": "模擬大盤漲跌幅",
+      onInput: (e) => { stressMarketPct = Number(e.target.value); pctLabel.textContent = (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%"; computeAndRenderRiskOutputs(); }
+    });
+
+    const simStep1Card = el("div", { className: "risk-step-card" }, [
+      el("div", { className: "stage-head" }, [
+        el("h2", { style: "margin:0;", textContent: "Step 1 · 輸入部位與現金參數" }),
+        hasSyncedFinance
+          ? el("button", {
+              className: "btn ghost sm", id: "btn-fill-from-synced", type: "button", textContent: "帶入已同步部位數值",
+              onClick: () => {
+                const fin = financeData;
+                const sNtd = Number(fin.summary?.stockAssets || 0);
+                const cNtd = Number(fin.cashflow?.emergencyFund || 0);
+                const dNtd = Number(fin.summary?.totalDebt || 0);
+                const lNtd = (fin.holdings || []).reduce((acc, h) => acc + (isLeveragedHolding(h) ? Math.max(0, Number(h.marketValue || 0)) : 0), 0);
+                riskSim = {
+                  stockWan: (sNtd / 10000).toFixed(1),
+                  cashWan: (cNtd / 10000).toFixed(1),
+                  debtWan: (dNtd / 10000).toFixed(1),
+                  lev2xPct: sNtd > 0 ? String(Math.round((lNtd / sNtd) * 100)) : "0",
+                  isSample: false,
+                  updatedAt: null
+                };
+                riskSimOpenOverride = true;
+                saveLocalRiskSim(riskSim);
+                renderAssets();
+                showToast("已將個人同步部位帶入假設試算器");
+              }
+            })
+          : null
+      ]),
+      el("div", { className: "grid-4", style: "margin-bottom:0;" }, [
+        el("div", { className: "field" }, [el("label", { for: "risk-stock-wan", textContent: "股票總市值" }), el("div", { className: "field-unit-wrap" }, [stockIn, el("span", { className: "field-unit", textContent: "萬元" })])]),
+        el("div", { className: "field" }, [el("label", { for: "risk-cash-wan", textContent: "現金預備金" }), el("div", { className: "field-unit-wrap" }, [cashIn, el("span", { className: "field-unit", textContent: "萬元" })])]),
+        el("div", { className: "field" }, [el("label", { for: "risk-debt-wan", textContent: "質押或槓桿借款" }), el("div", { className: "field-unit-wrap" }, [debtIn, el("span", { className: "field-unit", textContent: "萬元" })])]),
+        el("div", { className: "field" }, [el("label", { for: "risk-lev-pct", textContent: "正二（兩倍槓桿）佔比" }), el("div", { className: "field-unit-wrap" }, [levIn, el("span", { className: "field-unit", textContent: "%" })])])
+      ])
+    ]);
+
+    const simStep2Card = el("div", { className: "risk-step-card" }, [
+      el("div", { className: "stage-head" }, [
+        el("h2", { style: "margin:0;", textContent: "Step 2 · 情境壓力測試（含戰情失效線連動）" }),
+        el("div", { className: "lesson-actions" }, [
+          el("button", { className: "btn ghost sm", type: "button", textContent: "-10%", onClick: () => { stressMarketPct = -10; rangeMarket.value = "-10"; pctLabel.textContent = "-10%"; computeAndRenderRiskOutputs(); } }),
+          el("button", { className: "btn ghost sm", type: "button", textContent: "-20%", onClick: () => { stressMarketPct = -20; rangeMarket.value = "-20"; pctLabel.textContent = "-20%"; computeAndRenderRiskOutputs(); } }),
+          el("button", {
+            className: "btn sm", type: "button", textContent: invPrice > 0 ? `連動今日失效線 (${invShockPct}%)` : "連動今日失效線",
+            onClick: () => { stressMarketPct = invShockPct; rangeMarket.value = String(Math.max(-40, Math.min(30, Math.round(invShockPct)))); pctLabel.textContent = (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%"; computeAndRenderRiskOutputs(); }
+          })
+        ])
+      ]),
+      el("div", { className: "grid-2", style: "margin-bottom:8px;" }, [
+        el("div", { className: "field" }, [el("label", null, ["模擬大盤漲跌幅：", pctLabel]), rangeMarket]),
+        el("div", { className: "field" }, [
+          el("label", null, ["模擬額外還款：", repayLabel]),
+          el("input", { type: "range", min: "0", max: "100", step: "5", value: String(stressExtraRepay), "aria-label": "模擬額外還款", onInput: (e) => { stressExtraRepay = Number(e.target.value); repayLabel.textContent = stressExtraRepay + " 萬元"; computeAndRenderRiskOutputs(); } })
+        ])
+      ]),
+      el("label", { className: "check-item", style: "margin:0;" }, [
+        el("input", { type: "checkbox", checked: stressBeta2x ? "" : null, onChange: (e) => { stressBeta2x = e.target.checked; computeAndRenderRiskOutputs(); } }),
+        el("span", { textContent: "正二部位採大盤漲跌幅 2 倍單向近似估算（原型部位以 1 倍估算）" })
+      ]),
+      stressOutBox,
+      el("p", { className: "risk-caliber-note", textContent: "計算口徑：免登入／手動模擬未分拆擔保品，以「壓測後模擬股票市值 ÷ 模擬借款」估算維持率（無借款時顯示「無借款／—」）。" })
+    ]);
+
+    const simStep3Card = el("div", { className: "risk-step-card" }, [
+      el("h2", { style: "margin:0 0 10px;", textContent: "Step 3 · 風險輸出與紀律減碼紅線" }),
+      step3Box
+    ]);
+
+    const isSimOpen = riskSimOpenOverride !== null ? Boolean(riskSimOpenOverride) : !hasSyncedFinance;
+    const simAccordion = el("details", { className: "accordion-card", id: "risk-sim-accordion", open: isSimOpen ? "" : null }, [
+      el("summary", null, [
+        el("span", null, [hasSyncedFinance ? "免登入／自訂假設情境試算（Step 1 至 3）" : "本機 3 步驟風控試算工作區（Step 1 至 3）"]),
+        el("span", { className: "accordion-summary-right" }, [
+          el("span", { textContent: hasSyncedFinance ? "手風琴折疊" : "免登入可用" }),
+          el("span", { className: "accordion-caret", "aria-hidden": "true", textContent: "▸" })
+        ])
+      ]),
+      el("div", { className: "accordion-body" }, [simStep1Card, simStep2Card, simStep3Card])
+    ]);
+    simAccordion.addEventListener("toggle", () => {
+      riskSimOpenOverride = simAccordion.open;
+    });
+    root.appendChild(simAccordion);
+    computeAndRenderRiskOutputs();
+
+    root.appendChild(
+      el("div", { className: "card" }, [
+        el("h3", { textContent: "進階：連接個人 Google 試算表" }),
+        el("div", { style: "display:flex; gap:8px; flex-wrap:wrap; align-items:center;" }, [
+          el("div", { className: "field", style: "flex:1; min-width:220px;" }, [sheetUrlInput]),
+          el("button", { className: "btn ghost sm", type: "button", "data-sync-action": "save-sync-sheets", disabled: isSyncingSheet ? "" : null, textContent: isSyncingSheet ? "同步中..." : "儲存並同步試算表" })
+        ])
+      ])
+    );
   }
 
   /* 頁籤 3：波浪專區 */
@@ -1454,14 +1661,14 @@
       tabLabel: "2 浪轉 3 浪規劃",
       title: "3. 第 2 浪轉第 3 浪高勝率規劃與防守停損線",
       desc: "第 1 浪推升後，耐心等第 2 浪量縮 3 波回測 0.500 至 0.618 黃金區，守住 1 浪起點即構成第 3 浪主升段的最佳風險報酬比切入點。",
-      svg: '<svg viewBox="0 0 640 230" role="img" aria-label="第2浪轉第3浪高勝率規劃圖：標示1浪推進、2浪量縮回檔觀察區、3浪主升與2浪低點防守停損線"><line x1="24" y1="184" x2="616" y2="184" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 3"/><text x="32" y="204" fill="var(--bad)" font-size="13" font-weight="700">結構失效／認錯停損線：1 浪起點與 2 浪低點（跌破無條件撤退）</text><rect x="195" y="120" width="145" height="44" rx="6" fill="rgba(212,168,83,0.16)" stroke="var(--accent)"/><text x="205" y="140" fill="var(--accent)" font-size="13" font-weight="700">2 浪觀察區 (0.5–0.618)</text><polyline points="42,182 185,78 245,146 270,126 305,152 575,26" fill="none" stroke="var(--good)" stroke-width="3" stroke-linejoin="round"/><text x="110" y="102" fill="var(--fg)" font-size="14" font-weight="700">1 浪推進</text><text x="415" y="54" fill="var(--good)" font-size="15" font-weight="700">3 浪主升延伸段 (1.618+)</text></svg>'
+      svg: '<svg viewBox="0 0 640 230" role="img" aria-label="第2浪轉第3浪高勝率規劃圖：標示1浪推進、2浪量縮回檔觀察區、3浪主升與2浪低點防守停損線"><line x1="24" y1="184" x2="616" y2="184" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 3"/><text x="32" y="204" fill="var(--bad)" font-size="13" font-weight="700">結構失效／認錯停損線：1 浪起點與 2 浪低點（跌破無條件撤退）</text><rect x="195" y="120" width="145" height="44" rx="6" fill="var(--accent-bg)" stroke="var(--accent)"/><text x="205" y="140" fill="var(--accent)" font-size="13" font-weight="700">2 浪觀察區 (0.5–0.618)</text><polyline points="42,182 185,78 245,146 270,126 305,152 575,26" fill="none" stroke="var(--good)" stroke-width="3" stroke-linejoin="round"/><text x="110" y="102" fill="var(--fg)" font-size="14" font-weight="700">1 浪推進</text><text x="415" y="54" fill="var(--good)" font-size="15" font-weight="700">3 浪主升延伸段 (1.618+)</text></svg>'
     },
     {
       id: "abc_trap",
       tabLabel: "ABC 防雷陷阱",
       title: "4. ABC 修正防雷：辨識 B 浪量縮假突破陷阱",
       desc: "急殺 A 浪（5 小浪）後常出現拖泥帶水的 3 小浪 B 浪反彈，表面看似轉強卻站不回前高，是散戶最常重倉套牢的誘多陷阱，隨後面臨殺傷力最大的 C 浪（5 小浪）。",
-      svg: '<svg viewBox="0 0 640 230" role="img" aria-label="ABC修正防雷圖：急殺A浪5小浪、弱勢B浪3小浪誘多陷阱區、殺傷力C浪5小浪"><line x1="24" y1="36" x2="616" y2="36" stroke="var(--line)" stroke-dasharray="4 3"/><text x="36" y="28" fill="var(--fg2)" font-size="13">前波高點壓力（B 浪反彈無力站回）</text><rect x="255" y="52" width="165" height="54" rx="6" fill="rgba(232,84,71,0.16)" stroke="var(--bad)"/><text x="266" y="75" fill="var(--bad)" font-size="13" font-weight="700">B 浪假突破陷阱區</text><text x="266" y="95" fill="var(--fg)" font-size="12.5">量縮 3 小浪誘多，禁重倉追高</text><polyline points="46,42 120,145 190,130 275,92 315,112 375,78 465,165 510,148 588,210" fill="none" stroke="var(--bad)" stroke-width="3" stroke-linejoin="round"/><text x="110" y="168" fill="var(--bad)" font-size="14" font-weight="700">A 浪急殺 (5小浪)</text><text x="505" y="196" fill="var(--bad)" font-size="14" font-weight="700">C 浪主跌 (5小浪)</text></svg>'
+      svg: '<svg viewBox="0 0 640 230" role="img" aria-label="ABC修正防雷圖：急殺A浪5小浪、弱勢B浪3小浪誘多陷阱區、殺傷力C浪5小浪"><line x1="24" y1="36" x2="616" y2="36" stroke="var(--line)" stroke-dasharray="4 3"/><text x="36" y="28" fill="var(--fg2)" font-size="13">前波高點壓力（B 浪反彈無力站回）</text><rect x="255" y="52" width="165" height="54" rx="6" fill="var(--bull-bg)" stroke="var(--bad)"/><text x="266" y="75" fill="var(--bad)" font-size="13" font-weight="700">B 浪假突破陷阱區</text><text x="266" y="95" fill="var(--fg)" font-size="12.5">量縮 3 小浪誘多，禁重倉追高</text><polyline points="46,42 120,145 190,130 275,92 315,112 375,78 465,165 510,148 588,210" fill="none" stroke="var(--bad)" stroke-width="3" stroke-linejoin="round"/><text x="110" y="168" fill="var(--bad)" font-size="14" font-weight="700">A 浪急殺 (5小浪)</text><text x="505" y="196" fill="var(--bad)" font-size="14" font-weight="700">C 浪主跌 (5小浪)</text></svg>'
     }
   ];
   const STORAGE_WAVE_KEY = "tw_stock_playbook_wave_local_v1";
@@ -1487,6 +1694,67 @@
 
   let waveState = loadWaveState();
 
+  function buildInteractiveWaveSvg(calc) {
+    const clampY = (val) => Math.max(28, Math.min(242, Math.round(val)));
+    if (!calc || !calc.valid) {
+      const guideMsg = calc?.reason || "輸入有效 P0 與 P1（不可空白或相等）即即時繪製實際價位結構";
+      return `<svg viewBox="0 0 640 270" role="img" aria-label="波浪即時結構預覽圖：${guideMsg}"><rect x="16" y="16" width="608" height="238" rx="6" fill="var(--surface)" stroke="var(--line)" stroke-width="1"/><line x1="36" y1="212" x2="604" y2="212" stroke="var(--line)" stroke-dasharray="4 3"/><polyline points="64,206 200,82 320,148 552,44" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-dasharray="6 4"/><circle cx="64" cy="206" r="5" fill="var(--fg2)"/><circle cx="200" cy="82" r="5" fill="var(--accent)"/><circle cx="320" cy="148" r="5" fill="var(--good)"/><circle cx="552" cy="44" r="5" fill="var(--good)"/><text x="320" y="236" text-anchor="middle" fill="var(--fg2)" font-size="13">${guideMsg}</text></svg>`;
+    }
+
+    const { isBull, p0, p1, p2, hasP2, baseP2, r382, r500, r618, t1000, t1618, isInvalid } = calc;
+    const fmt = (n) => Math.round(n).toLocaleString("zh-TW");
+    const vals = [p0, p1, r382, r618, t1000, t1618];
+    if (hasP2) vals.push(p2);
+    const minP = Math.min(...vals);
+    const maxP = Math.max(...vals);
+    const span = Math.max(1, maxP - minP);
+    const mapY = (v) => {
+      const norm = (v - (minP - span * 0.16)) / (span * 1.32);
+      return clampY(242 - norm * 214);
+    };
+
+    const x0 = 68, x1 = 196, x2 = 332, x3 = 548;
+    const y0 = mapY(p0);
+    const y1 = mapY(p1);
+    const y2 = mapY(baseP2);
+    const y3 = mapY(t1618);
+    const yR382 = mapY(r382);
+    const yR618 = mapY(r618);
+    const yR500 = mapY(r500);
+    const zoneTop = Math.min(yR382, yR618);
+    const zoneH = Math.max(6, Math.abs(yR618 - yR382));
+
+    const labelP0 = `${isBull ? "1浪底" : "A浪頂"} ${fmt(p0)}`;
+    const labelP1 = `${isBull ? "1浪高" : "A浪低"} ${fmt(p1)}`;
+    const labelP2 = `${hasP2 ? (isBull ? "2浪實測" : "B浪實測") : "0.500基準"} ${fmt(baseP2)}`;
+    const labelTgt = `1.618目標 ${fmt(t1618)}`;
+    const y0Text = clampY(isBull ? y0 + 18 : y0 - 12);
+    const y1Text = clampY(isBull ? y1 - 12 : y1 + 18);
+    const y2Text = clampY(isBull ? y2 + 18 : y2 - 12);
+    const y3Text = clampY(isBull ? y3 - 12 : y3 + 18);
+    const p2Color = isInvalid ? "var(--bad)" : "var(--good)";
+    const leg2Stroke = isInvalid ? "var(--bad)" : "var(--good)";
+    const aria = `即時波浪結構圖：${isBull ? "多頭推動" : "空頭修正"}模式，P0=${fmt(p0)}，P1=${fmt(p1)}，基準點=${fmt(baseP2)}，1.618目標=${fmt(t1618)}${isInvalid ? "，目前已破失效線" : ""}`;
+
+    return `<svg viewBox="0 0 640 270" role="img" aria-label="${aria}">
+      <rect x="44" y="${zoneTop}" width="556" height="${zoneH}" rx="4" fill="var(--accent-bg)"/>
+      <line x1="44" y1="${yR500}" x2="600" y2="${yR500}" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 3"/>
+      <line x1="44" y1="${y0}" x2="600" y2="${y0}" stroke="var(--bad)" stroke-width="1.6" stroke-dasharray="5 3"/>
+      <line x1="44" y1="${y3}" x2="600" y2="${y3}" stroke="var(--good)" stroke-width="1.4" stroke-dasharray="5 3"/>
+      <polyline points="${x0},${y0} ${x1},${y1} ${x2},${y2}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>
+      <polyline points="${x2},${y2} ${x3},${y3}" fill="none" stroke="${leg2Stroke}" stroke-width="2.8" stroke-dasharray="6 4" stroke-linejoin="round"/>
+      <circle cx="${x0}" cy="${y0}" r="5.5" fill="var(--bad)"/>
+      <circle cx="${x1}" cy="${y1}" r="5.5" fill="var(--accent)"/>
+      <circle cx="${x2}" cy="${y2}" r="${isInvalid ? 7 : 5.5}" fill="${p2Color}"/>
+      <circle cx="${x3}" cy="${y3}" r="5.5" fill="var(--good)"/>
+      <text x="${x0}" y="${y0Text}" fill="var(--bad)" font-size="12.5" font-weight="700">${labelP0}</text>
+      <text x="${x1}" y="${y1Text}" text-anchor="middle" fill="var(--fg)" font-size="12.5" font-weight="700">${labelP1}</text>
+      <text x="${x2}" y="${y2Text}" text-anchor="middle" fill="${p2Color}" font-size="12.5" font-weight="700">${isInvalid ? "破位 " + fmt(p2) : labelP2}</text>
+      <text x="${x3}" y="${y3Text}" text-anchor="end" fill="var(--good)" font-size="12.5" font-weight="700">${labelTgt}</text>
+      <text x="596" y="${clampY(yR500 - 6)}" text-anchor="end" fill="var(--fg2)" font-size="11.5">0.382–0.618 檢核帶</text>
+    </svg>`;
+  }
+
   function renderWaveHub() {
     const root = document.getElementById("panel-wave");
     if (!root) return;
@@ -1499,16 +1767,16 @@
 
     root.appendChild(
       el("div", { className: "hero-head" }, [
-        el("h1", { textContent: "艾略特波浪實戰專區" }),
-        el("p", { textContent: "結合費波那契位階試算、4 張作戰地圖與盤中 3 步防雷開關，用結構與失效線取代憑感覺數浪。" })
+        el("h1", { textContent: "艾略特波浪實戰工作台" }),
+        el("p", { textContent: "左側輸入波段點位，右側動態波浪圖與失效線即時連動對照，搭配盤中防雷檢核取代憑感覺數浪。" })
       ])
     );
 
-    // 模組 1：互動式波浪位階與費波那契試算器
     const p0In = el("input", { type: "text", inputmode: "decimal", id: "wave-p0", value: String(waveState.p0 || ""), placeholder: waveState.mode === "bull" ? "例：36800" : "例：39500" });
     const p1In = el("input", { type: "text", inputmode: "decimal", id: "wave-p1", value: String(waveState.p1 || ""), placeholder: waveState.mode === "bull" ? "例：38800" : "例：37200" });
     const p2In = el("input", { type: "text", inputmode: "decimal", id: "wave-p2", value: String(waveState.p2 || ""), placeholder: "選填：實際回檔或反彈點位" });
     const calcBox = el("div", { id: "wave-calc-results" });
+    const dynamicSvgBox = el("div", { className: "wave-svg-box", id: "wave-dynamic-svg-box" });
 
     function updateWaveCalc() {
       const isBull = waveState.mode === "bull";
@@ -1519,14 +1787,22 @@
 
       if (Number.isNaN(p0) || Number.isNaN(p1) || p0 <= 0 || p1 <= 0) {
         calcBox.appendChild(el("p", { className: "muted-text", style: "margin-top:10px;", textContent: "請輸入有效起點 (P0) 與轉折點 (P1)，或點擊上方範例按鈕自動帶入。" }));
+        dynamicSvgBox.innerHTML = buildInteractiveWaveSvg({ valid: false, reason: "請輸入有效的 P0 與 P1（不可為空白或 0）以繪製即時結構" });
         return;
       }
-      if (isBull && p1 <= p0) {
+      if (Math.abs(p1 - p0) < 1e-6) {
+        calcBox.appendChild(el("div", { className: "wave-alert-danger", textContent: "輸入提醒：起點 (P0) 與轉折點 (P1) 不可相等，無法計算波段幅度。" }));
+        dynamicSvgBox.innerHTML = buildInteractiveWaveSvg({ valid: false, reason: "P0 與 P1 不可相等，請調整點位差" });
+        return;
+      }
+      if (isBull && p1 < p0) {
         calcBox.appendChild(el("div", { className: "wave-alert-danger", textContent: "輸入提醒：多頭模式 1 浪高點 (P1) 必須大於 1 浪起點 (P0)。" }));
+        dynamicSvgBox.innerHTML = buildInteractiveWaveSvg({ valid: false, reason: "多頭模式須符合 P1 大於 P0，請檢查輸入或切換至空頭模式" });
         return;
       }
-      if (!isBull && p1 >= p0) {
+      if (!isBull && p1 > p0) {
         calcBox.appendChild(el("div", { className: "wave-alert-danger", textContent: "輸入提醒：空頭模式 A 浪低點 (P1) 必須小於 A 浪起點 (P0)。" }));
+        dynamicSvgBox.innerHTML = buildInteractiveWaveSvg({ valid: false, reason: "空頭模式須符合 P1 小於 P0，請檢查輸入或切換至多頭模式" });
         return;
       }
 
@@ -1548,7 +1824,7 @@
         ? (isInvalid
             ? `實測 ${actualRatio.toFixed(1)}%（已破位失效）`
             : actualRatio >= 38.2 && actualRatio <= 61.8
-              ? `實測 ${actualRatio.toFixed(1)}%（落於黃金健康區）`
+              ? `實測 ${actualRatio.toFixed(1)}% · 黃金區`
               : `實測 ${actualRatio.toFixed(1)}%`)
         : "未填 P2（延伸以 0.500 基準試算）";
 
@@ -1583,6 +1859,10 @@
           ])
         );
       }
+
+      dynamicSvgBox.innerHTML = buildInteractiveWaveSvg({
+        valid: true, isBull, p0, p1, p2, hasP2, baseP2, r382, r500, r618, t1000, t1618, isInvalid
+      });
     }
     function textContentNode(t) { return document.createTextNode(t); }
 
@@ -1596,85 +1876,86 @@
       });
     });
 
-    root.appendChild(
-      el("div", { className: "wave-section-card" }, [
-        el("div", { className: "wave-mode-bar" }, [
-          el("div", { className: "lesson-actions" }, [
-            el("button", {
-              className: "btn sm " + (waveState.mode === "bull" ? "" : "ghost"), id: "wave-mode-bull", type: "button", textContent: "多頭推動（1→2→3 浪）",
-              onClick: () => { waveState.mode = "bull"; saveWaveState(waveState); renderWaveHub(); }
-            }),
-            el("button", {
-              className: "btn sm " + (waveState.mode === "bear" ? "" : "ghost"), id: "wave-mode-bear", type: "button", textContent: "空頭修正（A→B→C 浪）",
-              onClick: () => { waveState.mode = "bear"; saveWaveState(waveState); renderWaveHub(); }
-            })
-          ]),
-          el("div", { className: "lesson-actions" }, [
-            el("button", {
-              className: "btn ghost sm", id: "wave-btn-sample-twii", type: "button", textContent: "帶入今日大盤基準範例",
-              onClick: () => {
-                const sups = Array.isArray(brief?.supports) ? brief.supports.map(Number).filter((n) => Number.isFinite(n) && n < twiiClose * 0.985) : [];
-                const lowCand = sups.length ? sups[Math.max(0, sups.length - 2)] : Math.round(twiiClose * 0.95);
-                if (waveState.mode === "bull") {
-                  const p0Val = Math.min(lowCand, Math.round(twiiClose * 0.96));
-                  const p1Val = Math.round(twiiClose);
-                  const p2Val = Math.round(p0Val + (p1Val - p0Val) * 0.5);
-                  waveState.p0 = String(p0Val);
-                  waveState.p1 = String(p1Val);
-                  waveState.p2 = String(p2Val);
-                } else {
-                  const p0Val = Math.max(Math.round(twiiMa60), Math.round(twiiClose * 1.06));
-                  const p1Val = Math.min(lowCand, Math.round(twiiClose * 0.96));
-                  waveState.p0 = String(p0Val);
-                  waveState.p1 = String(p1Val);
-                  waveState.p2 = String(Math.round(twiiClose));
-                }
-                saveWaveState(waveState);
-                renderWaveHub();
-                showToast("已帶入今日大盤基準範例");
-              }
-            }),
-            el("button", {
-              className: "btn ghost sm", id: "wave-btn-sample-tx", type: "button", textContent: "帶入台指期範例",
-              onClick: () => {
-                if (waveState.mode === "bull") {
-                  waveState.p0 = String(Math.round(txAnchor * 0.96));
-                  waveState.p1 = String(Math.round(txAnchor * 1.01));
-                  waveState.p2 = String(Math.round(txKeyLine));
-                } else {
-                  waveState.p0 = String(Math.round(txAnchor * 1.05));
-                  waveState.p1 = String(Math.round(txAnchor * 0.97));
-                  waveState.p2 = String(Math.round(txAnchor));
-                }
-                saveWaveState(waveState);
-                renderWaveHub();
-                showToast("已帶入台指期範例");
-              }
-            }),
-            el("button", {
-              className: "btn ghost sm", id: "wave-btn-reset", type: "button", textContent: "清空重設",
-              onClick: () => {
-                waveState.p0 = ""; waveState.p1 = ""; waveState.p2 = "";
-                saveWaveState(waveState);
-                renderWaveHub();
-              }
-            })
-          ])
+    const leftWorkbenchCard = el("div", { className: "wave-section-card" }, [
+      el("h2", { textContent: "波浪位階與費波那契試算" }),
+      el("div", { className: "wave-mode-bar" }, [
+        el("div", { className: "wave-segmented", role: "tablist", "aria-label": "波浪多空模式切換" }, [
+          el("button", {
+            className: "wave-seg-btn" + (waveState.mode === "bull" ? " active" : ""),
+            id: "wave-mode-bull", type: "button", role: "tab", "aria-selected": waveState.mode === "bull" ? "true" : "false",
+            textContent: "多頭推動（1→2→3 浪）",
+            onClick: () => { waveState.mode = "bull"; activeWaveMapIdx = 2; saveWaveState(waveState); renderWaveHub(); }
+          }),
+          el("button", {
+            className: "wave-seg-btn" + (waveState.mode === "bear" ? " active" : ""),
+            id: "wave-mode-bear", type: "button", role: "tab", "aria-selected": waveState.mode === "bear" ? "true" : "false",
+            textContent: "空頭修正（A→B→C 浪）",
+            onClick: () => { waveState.mode = "bear"; activeWaveMapIdx = 3; saveWaveState(waveState); renderWaveHub(); }
+          })
         ]),
-        el("div", { className: "grid-3", style: "margin-bottom:0;" }, [
-          el("div", { className: "field" }, [el("label", { for: "wave-p0", textContent: waveState.mode === "bull" ? "1 浪起點 (P0)" : "A 浪起點 (P0)" }), p0In]),
-          el("div", { className: "field" }, [el("label", { for: "wave-p1", textContent: waveState.mode === "bull" ? "1 浪高點 (P1)" : "A 浪低點 (P1)" }), p1In]),
-          el("div", { className: "field" }, [el("label", { for: "wave-p2", textContent: waveState.mode === "bull" ? "2 浪回檔低點 (P2，選填)" : "B 浪反彈高點 (P2，選填)" }), p2In])
-        ]),
-        calcBox
-      ])
-    );
-    updateWaveCalc();
+        el("div", { className: "lesson-actions" }, [
+          el("button", {
+            className: "btn ghost sm", id: "wave-btn-sample-twii", type: "button", textContent: "帶入今日大盤基準範例",
+            onClick: () => {
+              const sups = Array.isArray(brief?.supports) ? brief.supports.map(Number).filter((n) => Number.isFinite(n) && n < twiiClose * 0.985) : [];
+              const lowCand = sups.length ? sups[Math.max(0, sups.length - 2)] : Math.round(twiiClose * 0.95);
+              if (waveState.mode === "bull") {
+                const p0Val = Math.min(lowCand, Math.round(twiiClose * 0.96));
+                const p1Val = Math.round(twiiClose);
+                const p2Val = Math.round(p0Val + (p1Val - p0Val) * 0.5);
+                waveState.p0 = String(p0Val);
+                waveState.p1 = String(p1Val);
+                waveState.p2 = String(p2Val);
+              } else {
+                const p0Val = Math.max(Math.round(twiiMa60), Math.round(twiiClose * 1.06));
+                const p1Val = Math.min(lowCand, Math.round(twiiClose * 0.96));
+                waveState.p0 = String(p0Val);
+                waveState.p1 = String(p1Val);
+                waveState.p2 = String(Math.round(twiiClose));
+              }
+              saveWaveState(waveState);
+              renderWaveHub();
+              showToast("已帶入今日大盤基準範例");
+            }
+          }),
+          el("button", {
+            className: "btn ghost sm", id: "wave-btn-sample-tx", type: "button", textContent: "帶入台指期範例",
+            onClick: () => {
+              if (waveState.mode === "bull") {
+                waveState.p0 = String(Math.round(txAnchor * 0.96));
+                waveState.p1 = String(Math.round(txAnchor * 1.01));
+                waveState.p2 = String(Math.round(txKeyLine));
+              } else {
+                waveState.p0 = String(Math.round(txAnchor * 1.05));
+                waveState.p1 = String(Math.round(txAnchor * 0.97));
+                waveState.p2 = String(Math.round(txAnchor));
+              }
+              saveWaveState(waveState);
+              renderWaveHub();
+              showToast("已帶入台指期範例");
+            }
+          }),
+          el("button", {
+            className: "btn ghost sm", id: "wave-btn-reset", type: "button", textContent: "清空重設",
+            onClick: () => {
+              waveState.p0 = ""; waveState.p1 = ""; waveState.p2 = "";
+              saveWaveState(waveState);
+              renderWaveHub();
+            }
+          })
+        ])
+      ]),
+      el("div", { className: "grid-3", style: "margin-bottom:0;" }, [
+        el("div", { className: "field" }, [el("label", { for: "wave-p0", textContent: waveState.mode === "bull" ? "1 浪起點 (P0)" : "A 浪起點 (P0)" }), p0In]),
+        el("div", { className: "field" }, [el("label", { for: "wave-p1", textContent: waveState.mode === "bull" ? "1 浪高點 (P1)" : "A 浪低點 (P1)" }), p1In]),
+        el("div", { className: "field" }, [el("label", { for: "wave-p2", textContent: waveState.mode === "bull" ? "2 浪回檔低點 (P2，選填)" : "B 浪反彈高點 (P2，選填)" }), p2In])
+      ]),
+      calcBox
+    ]);
 
-    // 模組 2：4 張互動式無障礙 SVG 波浪作戰地圖
     const curMap = WAVE_MAPS[activeWaveMapIdx] || WAVE_MAPS[0];
-    const svgWrap = el("div", { className: "wave-svg-box" });
-    svgWrap.innerHTML = curMap.svg;
+    const staticSvgWrap = el("div", { className: "wave-svg-box", id: "wave-static-map-box" });
+    staticSvgWrap.innerHTML = curMap.svg;
 
     const hierarchyTable = activeWaveMapIdx === 0
       ? el("div", { className: "table-wrap", style: "margin-top:10px;" }, [
@@ -1688,9 +1969,13 @@
         ])
       : null;
 
-    root.appendChild(
-      el("div", { className: "wave-section-card" }, [
-        el("h2", { style: "margin:0 0 10px;", textContent: "波浪實戰作戰地圖（4 張圖解）" }),
+    const rightWorkbenchCard = el("div", { className: "wave-section-card" }, [
+      el("div", { className: "stage-head" }, [
+        el("h2", { style: "margin:0;", textContent: "即時結構圖解與作戰地圖" }),
+        el("span", { className: "muted-text", textContent: "依左側點位自動標記" })
+      ]),
+      dynamicSvgBox,
+      el("div", { style: "padding-top:12px; border-top:1px solid var(--line2);" }, [
         el("div", { className: "slide-segmented", role: "tablist", "aria-label": "波浪作戰地圖切換" },
           WAVE_MAPS.map((m, idx) =>
             el("button", {
@@ -1701,14 +1986,16 @@
             })
           )
         ),
-        el("h3", { style: "margin:14px 0 6px;", textContent: curMap.title }),
+        el("h3", { style: "margin:12px 0 4px; font-size:1rem;", textContent: curMap.title }),
         el("p", { className: "muted-text", textContent: curMap.desc }),
-        svgWrap,
+        staticSvgWrap,
         hierarchyTable
       ])
-    );
+    ]);
 
-    // 模組 3：盤中防雷 3 步免打字速查 ＋ 新手 3 大坑 ＋ FAQ 5 問
+    root.appendChild(el("div", { className: "wave-workbench" }, [leftWorkbenchCard, rightWorkbenchCard]));
+    updateWaveCalc();
+
     const checkLabels = [
       "(1) 已用大週期（日 K／週 K）定格局，不逆大推動浪硬扛",
       "(2) 已檢查非 B 浪量縮弱反彈假突破",
@@ -1730,9 +2017,14 @@
       { q: "Q5：數完波浪就能直接進場下單嗎？", a: "不行。波浪只定位「結構與空間」，進場前仍須對照戰情頁的近身雷達位階與風控頁的最大可承受虧損（1% 至 2%）計算張數。" }
     ];
 
+    const guideItems = [
+      ...pitfalls.map((pf) => el("details", { className: "wave-faq-item" }, [el("summary", { textContent: pf.title }), el("p", { textContent: pf.desc })])),
+      ...faqs.map((f) => el("details", { className: "wave-faq-item" }, [el("summary", { textContent: f.q }), el("p", { textContent: f.a })]))
+    ];
+
     root.appendChild(
-      el("div", { className: "grid-2" }, [
-        el("div", { className: "wave-section-card", style: "margin-bottom:0;" }, [
+      el("div", { className: "wave-bottom-grid" }, [
+        el("div", { className: "wave-section-card" }, [
           el("div", { className: "stage-head" }, [
             el("h2", { style: "margin:0;", textContent: "盤中防雷 3 步免打字速查" }),
             allReady
@@ -1752,34 +2044,17 @@
             ? el("div", { className: "wave-alert-ok", textContent: "三項檢核全數完成，可依計畫與 2:1 盈虧比執行交易。" })
             : el("p", { className: "muted-text", style: "margin-top:8px;", textContent: "完成三項點選核對後再下單，避免盤中衝動追高。" })
         ]),
-        el("div", { className: "wave-section-card", style: "margin-bottom:0;" }, [
-          el("h2", { style: "margin:0 0 10px;", textContent: "新手數浪 3 大坑" }),
-          ...pitfalls.map((pf) =>
-            el("div", { className: "mini-concept-card", style: "margin-bottom:8px;" }, [
-              el("strong", { textContent: pf.title }),
-              el("p", { textContent: pf.desc })
-            ])
-          )
+        el("div", { className: "wave-section-card" }, [
+          el("div", { className: "stage-head" }, [
+            el("h2", { style: "margin:0;", textContent: "新手 3 坑與實戰 FAQ（可折疊）" }),
+            el("button", {
+              className: "btn ghost sm", id: "wave-jump-curriculum", type: "button", textContent: "前往課綱：艾略特波浪實戰 (2-6)",
+              onClick: () => { showLessonModalId = "2-6"; lessonSlideIndex = 0; showRubric = false; switchTab("curriculum"); renderCurriculum(); }
+            })
+          ]),
+          el("div", { className: "wave-faq-list" }, guideItems),
+          el("p", { className: "muted-text", style: "margin-top:12px;", textContent: "說明：本波浪工具僅供個人結構規劃與交易紀律練習，不構成任何投資買賣建議；所有操作請嚴格配合個人風控紅線。" })
         ])
-      ])
-    );
-
-    root.appendChild(
-      el("div", { className: "wave-section-card" }, [
-        el("div", { className: "stage-head" }, [
-          el("h2", { style: "margin:0;", textContent: "波浪實戰常見 FAQ（5 問）" }),
-          el("button", {
-            className: "btn ghost sm", id: "wave-jump-curriculum", type: "button", textContent: "前往課綱：艾略特波浪實戰 (2-6)",
-            onClick: () => { showLessonModalId = "2-6"; lessonSlideIndex = 0; showRubric = false; switchTab("curriculum"); renderCurriculum(); }
-          })
-        ]),
-        el("div", { className: "wave-faq-list" }, faqs.map((f) =>
-          el("details", { className: "wave-faq-item" }, [
-            el("summary", { textContent: f.q }),
-            el("p", { textContent: f.a })
-          ])
-        )),
-        el("p", { className: "muted-text", style: "margin-top:12px;", textContent: "說明：本波浪工具僅供個人結構規劃與交易紀律練習，不構成任何投資買賣建議；所有操作請嚴格配合個人風控紅線。" })
       ])
     );
   }
