@@ -2,6 +2,7 @@
   const OWNER_EMAIL = "cty0906873007@gmail.com";
   const STORAGE_PLAYBOOK_KEY = "tw_stock_playbook_state_v2";
   const STORAGE_FINANCE_KEY = "tw_stock_playbook_finance_local_v1";
+  const STORAGE_RISK_LOCAL_KEY = "tw_stock_playbook_risk_local_v2";
   const STORAGE_SHEET_ID_KEY = "tw_stock_playbook_sheet_id_v1";
   const SESSION_SHEETS_TOKEN_KEY = "tw_playbook_gsheets_token";
   const SESSION_SHEETS_EXP_KEY = "tw_playbook_gsheets_exp";
@@ -13,16 +14,144 @@
   let fbDb = null;
   let currentUser = null;
   let isSyncingSheet = false;
+  let syncStatusText = "本機模式";
   let checklistMode = "weeklyCore";
   let showRubric = false;
   let showLessonModalId = "1-1";
   let lessonSlideIndex = 0;
   let expandedChapterId = null;
+  let selectedRadarPrice = null;
 
-  // 壓力測試狀態
-  let stressMarketPct = 0;
+  // Local-First 風控試算狀態
+  let stressMarketPct = -10;
   let stressExtraRepay = 0;
   let stressBeta2x = true;
+
+  function defaultRiskSim() {
+    return {
+      stockWan: "",
+      cashWan: "",
+      debtWan: "",
+      lev2xPct: "0",
+      isSample: false,
+      updatedAt: null
+    };
+  }
+
+  function loadLocalRiskSim() {
+    try {
+      const raw = localStorage.getItem(STORAGE_RISK_LOCAL_KEY);
+      if (!raw) return defaultRiskSim();
+      return Object.assign(defaultRiskSim(), JSON.parse(raw));
+    } catch (e) {
+      return defaultRiskSim();
+    }
+  }
+
+  function saveLocalRiskSim(sim) {
+    sim.updatedAt = new Date().toISOString();
+    try {
+      localStorage.setItem(STORAGE_RISK_LOCAL_KEY, JSON.stringify(sim));
+    } catch (e) {}
+  }
+
+  let riskSim = loadLocalRiskSim();
+
+  function getTaipeiParts(nowInput) {
+    const d = nowInput instanceof Date ? nowInput : new Date();
+    const tpe = new Date(d.getTime() + 8 * 3600000);
+    return {
+      dateObj: tpe,
+      year: tpe.getUTCFullYear(),
+      month: tpe.getUTCMonth(),
+      dayOfMonth: tpe.getUTCDate(),
+      weekday: tpe.getUTCDay(), // 0=Sun..6=Sat
+      hour: tpe.getUTCHours(),
+      minute: tpe.getUTCMinutes()
+    };
+  }
+
+  function formatIsoFromTaipei(tpeDateObj) {
+    const y = tpeDateObj.getUTCFullYear();
+    const m = String(tpeDateObj.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(tpeDateObj.getUTCDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getSmartTradeDate(nowInput) {
+    const p = getTaipeiParts(nowInput);
+    const out = new Date(p.dateObj.getTime());
+    const afterClose = p.hour > 13 || (p.hour === 13 && p.minute >= 30);
+    if (p.weekday === 0) {
+      out.setUTCDate(out.getUTCDate() - 2);
+    } else if (p.weekday === 6) {
+      out.setUTCDate(out.getUTCDate() - 1);
+    } else if (!afterClose) {
+      out.setUTCDate(out.getUTCDate() - (p.weekday === 1 ? 3 : 1));
+    }
+    return formatIsoFromTaipei(out);
+  }
+
+  function getTaipeiTodayIso(nowInput) {
+    return formatIsoFromTaipei(getTaipeiParts(nowInput).dateObj);
+  }
+
+  function computeDimFreshness(briefDateStr, dim) {
+    if (!dim || !dim.asOfDate) {
+      return { isStale: true, daysDiff: 999, label: "待校準（缺資料日）" };
+    }
+    const bMs = Date.parse(briefDateStr + "T00:00:00+08:00");
+    const aMs = Date.parse(dim.asOfDate + "T00:00:00+08:00");
+    const diffDays = Number.isFinite(bMs) && Number.isFinite(aMs) ? Math.round((bMs - aMs) / 86400000) : 0;
+    const ttl = Number(dim.staleAfterDays || 7);
+    const isStale = diffDays > ttl;
+    const slashDate = String(dim.asOfDate).replace(/-/g, "/");
+    return {
+      isStale,
+      daysDiff: diffDays,
+      badgeText: isStale ? `待校準（資料日 ${slashDate}）` : dim.label,
+      metaText: `${dim.mode === "auto" ? "自動計算" : "人工校準"} · 資料日 ${slashDate}`
+    };
+  }
+
+  function mergePlaybookStates(localSt, cloudSt) {
+    const base = defaultPlaybookState();
+    const loc = localSt || {};
+    const cld = cloudSt || {};
+    const statusOrder = { todo: 0, doing: 1, done: 2 };
+    const mergedStatus = Object.assign({}, base.lessonStatus);
+    Object.keys(mergedStatus).forEach((id) => {
+      const ls = loc.lessonStatus?.[id] || "todo";
+      const cs = cld.lessonStatus?.[id] || "todo";
+      mergedStatus[id] = (statusOrder[cs] || 0) >= (statusOrder[ls] || 0) ? cs : ls;
+    });
+
+    const mergedNotes = Object.assign({}, loc.lessonNotes || {});
+    Object.entries(cld.lessonNotes || {}).forEach(([k, v]) => {
+      if (String(v || "").trim() || !(k in mergedNotes)) mergedNotes[k] = v;
+    });
+
+    const mergedAnswers = Object.assign({}, loc.exerciseAnswers || {});
+    Object.entries(cld.exerciseAnswers || {}).forEach(([k, v]) => {
+      if (String(v || "").trim() || !(k in mergedAnswers)) mergedAnswers[k] = v;
+    });
+
+    const seenLogs = new Map();
+    [...(cld.reviewLogs || []), ...(loc.reviewLogs || [])].forEach((log) => {
+      if (!log) return;
+      const key = log.id ? String(log.id) : `${log.date}_${log.mode}_${log.indexClose}`;
+      if (!seenLogs.has(key)) seenLogs.set(key, log);
+    });
+    const mergedLogs = Array.from(seenLogs.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+
+    return {
+      lessonStatus: mergedStatus,
+      lessonNotes: mergedNotes,
+      exerciseAnswers: mergedAnswers,
+      reviewLogs: mergedLogs,
+      updatedAt: cld.updatedAt || loc.updatedAt || null
+    };
+  }
 
   function defaultPlaybookState() {
     const statusMap = {};
@@ -31,13 +160,7 @@
         statusMap[l.id] = l.defaultStatus || "todo";
       });
     });
-    return {
-      lessonStatus: statusMap,
-      lessonNotes: {},
-      reviewLogs: [],
-      exerciseAnswers: {},
-      updatedAt: null
-    };
+    return { lessonStatus: statusMap, lessonNotes: {}, reviewLogs: [], exerciseAnswers: {}, updatedAt: null };
   }
 
   function loadLocalPlaybook() {
@@ -68,25 +191,21 @@
   }
 
   let playbookState = loadLocalPlaybook();
-  let financeData = loadLocalFinance();
-
-  function setSyncLabel(text) {
-    const el = document.getElementById("sync-status");
-    if (el) el.textContent = text;
-  }
+  let financeData = recomputeFinanceMetrics(loadLocalFinance());
+  window.__TW_PLAYBOOK_HELPERS__ = { getSmartTradeDate, getTaipeiTodayIso, computeDimFreshness, mergePlaybookStates };
 
   function showToast(msg) {
-    const el = document.getElementById("toast");
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.add("show");
+    const elToast = document.getElementById("toast");
+    if (!elToast) return;
+    elToast.textContent = msg;
+    elToast.classList.add("show");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
+    showToast._t = setTimeout(() => elToast.classList.remove("show"), 2600);
   }
 
-  function fmtNTD(n) {
-    const num = Math.round(Number(n) || 0);
-    return (num < 0 ? "-NT$" : "NT$") + Math.abs(num).toLocaleString("zh-TW");
+  function fmtNTD(val) {
+    const n = Math.round(Number(val) || 0);
+    return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("zh-TW");
   }
 
   function el(tag, attrs, children) {
@@ -102,11 +221,10 @@
         }
       });
     }
-    if (Array.isArray(children)) {
-      children.forEach((c) => {
-        if (c != null) node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
-      });
-    }
+    (children || []).forEach((c) => {
+      if (c === null || c === undefined || c === false) return;
+      node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    });
     return node;
   }
 
@@ -118,12 +236,16 @@
         else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
       });
     }
-    if (Array.isArray(children)) {
-      children.forEach((c) => {
-        if (c != null) node.appendChild(c);
-      });
-    }
+    (children || []).forEach((c) => {
+      if (c) node.appendChild(c);
+    });
     return node;
+  }
+
+  function setSyncLabel(text) {
+    syncStatusText = text;
+    const elSync = document.getElementById("sync-status");
+    if (elSync) elSync.textContent = text;
   }
 
   function recomputeFinanceMetrics(fin) {
@@ -147,7 +269,6 @@
     const grossPersonal = stockAssets + emergencyFund;
     const debtRatioPct = grossPersonal > 0 ? Number(((totalDebt / grossPersonal) * 100).toFixed(2)) : 0;
 
-    // 共同擔保品維持率計算（個人槓桿標的 ＋ 家人共同擔保品）
     const holdingPriceMap = {};
     holdings.forEach((h) => { holdingPriceMap[h.code] = h.price; });
     const items = (fin.collateralAndMargin?.items || []).map((c) => {
@@ -165,19 +286,8 @@
     return Object.assign({}, fin, {
       holdings,
       loans: Object.assign({}, fin.loans, { pledgeTotal, policyTotal, totalDebt }),
-      collateralAndMargin: {
-        maintenanceRatioPct,
-        totalCollateralValue,
-        items
-      },
-      summary: {
-        stockAssets,
-        stockCost,
-        stockUnrealizedPnl,
-        totalDebt,
-        netWorth,
-        debtRatioPct
-      }
+      collateralAndMargin: { maintenanceRatioPct, totalCollateralValue, items },
+      summary: { stockAssets, stockCost, stockUnrealizedPnl, totalDebt, netWorth, debtRatioPct }
     });
   }
 
@@ -223,7 +333,7 @@
         })
         .catch((err) => {
           setSyncLabel("本機已存（雲端待權限）");
-          showToast((msg || "已暫存本機") + "：Firestore 尚未開放或需部署規則 (" + err.code + ")");
+          showToast((msg || "已暫存本機") + "：Firestore 待權限 (" + err.code + ")");
         });
     } else if (msg) {
       showToast(msg);
@@ -234,22 +344,26 @@
     const all = data.curriculum.flatMap((c) => c.lessons);
     const done = all.filter((l) => playbookState.lessonStatus[l.id] === "done").length;
     const pct = Math.round((done / all.length) * 100);
-    document.getElementById("hud-progress-text").textContent = done + "/" + all.length;
-    document.getElementById("hud-progress-fill").style.width = pct + "%";
+    const pText = document.getElementById("hud-progress-text");
+    const pFill = document.getElementById("hud-progress-fill");
+    if (pText) pText.textContent = done + "/" + all.length;
+    if (pFill) pFill.style.width = pct + "%";
 
     const badge = document.getElementById("hud-margin-badge");
-    if (financeData && (currentUser || financeData.summary)) {
-      const m = financeData.collateralAndMargin?.maintenanceRatioPct || 0;
-      badge.hidden = false;
-      badge.textContent = "維持率 " + m.toFixed(1) + "%";
-      badge.style.color = m >= 200 ? "var(--bear)" : m >= 145 ? "var(--amber)" : "var(--bull)";
-    } else {
-      badge.hidden = true;
+    if (badge) {
+      if (financeData && financeData.summary) {
+        const m = financeData.collateralAndMargin?.maintenanceRatioPct || 0;
+        badge.hidden = false;
+        badge.textContent = "維持率 " + m.toFixed(1) + "%";
+        badge.style.color = m >= 200 ? "var(--bear)" : m >= 140 ? "var(--amber)" : "var(--bull)";
+      } else {
+        badge.hidden = true;
+      }
     }
   }
 
   function switchTab(tabId) {
-    document.querySelectorAll(".tab-btn").forEach((b) => {
+    document.querySelectorAll(".tab-btn, .mobile-tab-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tabId);
     });
     document.querySelectorAll(".panel").forEach((p) => {
@@ -259,31 +373,16 @@
 
   function renderAuthArea() {
     const wrap = document.getElementById("auth-area");
+    if (!wrap) return;
     wrap.innerHTML = "";
     if (currentUser) {
-      const pill = el("div", { className: "auth-pill" }, [
-        currentUser.photoURL
-          ? el("img", { className: "avatar", src: currentUser.photoURL, alt: "頭像" })
-          : null,
-        el("span", { textContent: currentUser.displayName || OWNER_EMAIL }),
-        el("button", {
-          className: "btn ghost sm",
-          type: "button",
-          textContent: "登出",
-          onClick: () => fbAuth && fbAuth.signOut()
-        })
+      const pill = el("div", { className: "user-pill" }, [
+        el("span", { className: "muted-text", textContent: currentUser.displayName || "已登入" }),
+        el("button", { className: "btn ghost sm", type: "button", textContent: "登出", onClick: () => fbAuth && fbAuth.signOut() })
       ]);
       wrap.appendChild(pill);
     } else {
-      wrap.appendChild(
-        el("button", {
-          className: "btn sm",
-          id: "btn-login",
-          type: "button",
-          textContent: "Google 登入",
-          onClick: () => signInWithGoogle(false)
-        })
-      );
+      wrap.appendChild(el("button", { className: "btn sm", id: "btn-login", type: "button", textContent: "Google 登入", onClick: () => signInWithGoogle(false) }));
     }
   }
 
@@ -313,20 +412,14 @@
 
   function getSavedSpreadsheetId() {
     if (financeData?.sourceSpreadsheetId) return financeData.sourceSpreadsheetId;
-    try {
-      return localStorage.getItem(STORAGE_SHEET_ID_KEY) || "";
-    } catch (e) {
-      return "";
-    }
+    try { return localStorage.getItem(STORAGE_SHEET_ID_KEY) || ""; } catch (e) { return ""; }
   }
 
   function setSavedSpreadsheetId(rawInput) {
     const parser = window.TWPlaybookSheetParser;
     const id = parser ? parser.extractSpreadsheetId(rawInput) : String(rawInput || "").trim();
     if (!id) return "";
-    try {
-      localStorage.setItem(STORAGE_SHEET_ID_KEY, id);
-    } catch (e) {}
+    try { localStorage.setItem(STORAGE_SHEET_ID_KEY, id); } catch (e) {}
     return id;
   }
 
@@ -338,14 +431,8 @@
   }
 
   async function signInWithGoogle(forceConsent) {
-    if (!fbAuth) {
-      showToast("Firebase SDK 未載入或處於離線狀態");
-      return null;
-    }
-    if (location.protocol === "file:") {
-      showToast("file:// 本地開啟不支援 Google OAuth 彈窗，請使用線上網址");
-      return null;
-    }
+    if (!fbAuth) { showToast("Firebase SDK 未載入或處於離線狀態"); return null; }
+    if (location.protocol === "file:") { showToast("file:// 本地開啟不支援 Google OAuth 彈窗，請使用線上網址"); return null; }
     try {
       const res = await fbAuth.signInWithPopup(buildGoogleProvider(forceConsent));
       if (res.user && res.user.email !== OWNER_EMAIL) {
@@ -367,57 +454,28 @@
     const opts = options || {};
     const interactive = opts.interactive !== false;
     const parser = window.TWPlaybookSheetParser;
-    if (!parser) {
-      showToast("試算表解析模組尚未載入");
-      return false;
-    }
-
+    if (!parser) { showToast("試算表解析模組尚未載入"); return false; }
     const sheetId = opts.spreadsheetId || getSavedSpreadsheetId();
-    if (!sheetId) {
-      if (interactive) showToast("請先貼上你的 Google 試算表網址或 ID");
-      return false;
-    }
-
+    if (!sheetId) { if (interactive) showToast("請先貼上你的 Google 試算表網址或 ID"); return false; }
     let token = getValidSheetsToken();
     if (!token) {
       if (!interactive) return false;
       token = await signInWithGoogle(false);
       if (!token) return false;
     }
-
     isSyncingSheet = true;
     setSyncLabel("擷取試算表中");
     renderAssets();
-
     try {
-      const apiUrl =
-        "https://sheets.googleapis.com/v4/spreadsheets/" +
-        encodeURIComponent(sheetId) +
-        "/values/" +
-        encodeURIComponent(SHEETS_RANGE);
-
-      let resp = await fetch(apiUrl, {
-        headers: { Authorization: "Bearer " + token }
-      });
-
+      const apiUrl = "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(sheetId) + "/values/" + encodeURIComponent(SHEETS_RANGE);
+      let resp = await fetch(apiUrl, { headers: { Authorization: "Bearer " + token } });
       if ((resp.status === 401 || resp.status === 403) && interactive) {
         clearSheetsToken();
         const freshToken = await signInWithGoogle(true);
-        if (!freshToken) {
-          isSyncingSheet = false;
-          renderAssets();
-          return false;
-        }
-        resp = await fetch(apiUrl, {
-          headers: { Authorization: "Bearer " + freshToken }
-        });
+        if (!freshToken) { isSyncingSheet = false; renderAssets(); return false; }
+        resp = await fetch(apiUrl, { headers: { Authorization: "Bearer " + freshToken } });
       }
-
-      if (!resp.ok) {
-        const errBody = await resp.text();
-        throw new Error("Sheets API " + resp.status + "：" + errBody.slice(0, 120));
-      }
-
+      if (!resp.ok) throw new Error("Sheets API " + resp.status);
       const json = await resp.json();
       const parsed = parser.parseSheetValues(json.values || [], sheetId);
       setSavedSpreadsheetId(sheetId);
@@ -435,15 +493,11 @@
   }
 
   function initFirebase() {
-    if (typeof firebase === "undefined" || !window.FIREBASE_CONFIG) {
-      setSyncLabel("離線模式");
-      return;
-    }
+    if (typeof firebase === "undefined" || !window.FIREBASE_CONFIG) { setSyncLabel("離線模式"); return; }
     try {
       if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
       fbAuth = firebase.auth();
       fbDb = firebase.firestore();
-
       fbAuth.onAuthStateChanged(async (user) => {
         if (user && user.email !== OWNER_EMAIL) {
           await fbAuth.signOut();
@@ -455,14 +509,12 @@
         }
         currentUser = user || null;
         renderAuthArea();
-
         if (currentUser) {
           setSyncLabel("讀取雲端中");
           try {
             const pbSnap = await fbDb.collection("users").doc(currentUser.uid).collection("playbook").doc("state").get();
             if (pbSnap.exists) {
-              const cloud = pbSnap.data();
-              playbookState = Object.assign(defaultPlaybookState(), cloud);
+              playbookState = mergePlaybookStates(playbookState, pbSnap.data());
               localStorage.setItem(STORAGE_PLAYBOOK_KEY, JSON.stringify(playbookState));
             }
             const finSnap = await fbDb.collection("users").doc(currentUser.uid).collection("finance").doc("latest").get();
@@ -472,9 +524,7 @@
               if (financeData.sourceSpreadsheetId) setSavedSpreadsheetId(financeData.sourceSpreadsheetId);
             }
             setSyncLabel("雲端已同步");
-            if (getValidSheetsToken() && getSavedSpreadsheetId()) {
-              syncFromGoogleSheets({ interactive: false });
-            }
+            if (getValidSheetsToken() && getSavedSpreadsheetId()) syncFromGoogleSheets({ interactive: false });
           } catch (err) {
             setSyncLabel("已登入（Firestore 待啟用）");
           }
@@ -489,12 +539,12 @@
     }
   }
 
-  /* 互動式 SVG 台指期價位雷達尺 */
-  function buildPriceLadderSvg(brief) {
-    const sups = (brief.supports || []).slice(-4);
-    const ress = (brief.pressures || []).slice(0, 4);
+  function buildPriceLadderSvg(brief, nearLevels) {
+    const levels = nearLevels || [];
+    const sups = levels.filter((l) => l.type === "support").slice(-4).map((l) => l.price);
+    const ress = levels.filter((l) => l.type === "resistance").slice(0, 4).map((l) => l.price);
     const keyLine = Number(brief.keyLine || 0);
-    const anchor = Number(brief.anchorClose || keyLine);
+    const anchor = Number(brief.radar?.anchorPrice || brief.anchorClose || keyLine);
     const allVals = [...sups, ...ress, keyLine, anchor].filter((n) => n > 0);
     if (!allVals.length) return null;
 
@@ -509,399 +559,322 @@
       class: "ladder-svg",
       viewBox: "0 0 680 128",
       role: "img",
-      "aria-label": "台指期多空關鍵線與支撐壓力價位雷達尺"
+      "aria-label": "台指期近身價位雷達尺（正負 5% 區間）"
     });
+    svg.appendChild(svgEl("line", { x1: 30, y1: 64, x2: 650, y2: 64, stroke: "var(--line)", "stroke-width": 2 }));
 
-    // 主軸線
-    svg.appendChild(svgEl("line", {
-      x1: 30, y1: 64, x2: 650, y2: 64,
-      stroke: "var(--line)", "stroke-width": 2
-    }));
-
-    // 最接近支撐與壓力之間的多空交戰區間底帶
     const nearSup = sups.length ? sups[sups.length - 1] : rawMin;
     const nearRes = ress.length ? ress[0] : rawMax;
-    const zoneX1 = mapX(nearSup);
-    const zoneX2 = mapX(nearRes);
+    const zx1 = mapX(nearSup);
+    const zx2 = mapX(nearRes);
     svg.appendChild(svgEl("rect", {
-      x: Math.min(zoneX1, zoneX2),
-      y: 59,
-      width: Math.max(4, Math.abs(zoneX2 - zoneX1)),
-      height: 10,
-      rx: 2,
-      fill: "var(--accent-bg)",
-      stroke: "var(--accent)",
-      "stroke-width": 0.7,
-      "stroke-opacity": 0.45
+      x: Math.min(zx1, zx2), y: 59, width: Math.max(4, Math.abs(zx2 - zx1)), height: 10, rx: 3, fill: "var(--accent-bg)"
     }));
 
-    // 繪製支撐與壓力點位（上下錯開防重疊）
     const nodes = [
-      ...sups.map((v) => ({ val: v, kind: "sup", color: "var(--bear)", prefix: "支撐" })),
-      ...ress.map((v) => ({ val: v, kind: "res", color: "var(--bull)", prefix: "壓力" }))
-    ].sort((a, b) => a.val - b.val);
-
-    let lastTopX = -999;
-    let lastBotX = -999;
-    nodes.forEach((n, idx) => {
-      const cx = mapX(n.val);
-      const diff = Math.round(n.val - keyLine);
-      const diffTxt = (diff >= 0 ? "+" : "") + diff.toLocaleString("zh-TW");
-      const g = svgEl("g", { class: "ladder-node" }, [
-        svgEl("title", { textContent: `${n.prefix} ${Number(n.val).toLocaleString("zh-TW")}（距關鍵線 ${diffTxt} 點）` }),
-        svgEl("circle", { cx, cy: 64, r: 5, fill: n.color, stroke: "var(--surface)", "stroke-width": 1.5 })
-      ]);
-
-      const useTop = idx % 2 === 0;
-      const canDrawTop = cx - lastTopX >= 52;
-      const canDrawBot = cx - lastBotX >= 52;
-      if (useTop && canDrawTop) {
-        g.appendChild(svgEl("text", {
-          x: cx, y: 46, "text-anchor": "middle",
-          fill: n.color, "font-size": 11, "font-weight": 600,
-          textContent: Number(n.val).toLocaleString("zh-TW")
-        }));
-        lastTopX = cx;
-      } else if (!useTop && canDrawBot) {
-        g.appendChild(svgEl("text", {
-          x: cx, y: 90, "text-anchor": "middle",
-          fill: n.color, "font-size": 11, "font-weight": 600,
-          textContent: Number(n.val).toLocaleString("zh-TW")
-        }));
-        lastBotX = cx;
-      } else if (canDrawTop) {
-        g.appendChild(svgEl("text", {
-          x: cx, y: 46, "text-anchor": "middle",
-          fill: n.color, "font-size": 11, "font-weight": 600,
-          textContent: Number(n.val).toLocaleString("zh-TW")
-        }));
-        lastTopX = cx;
-      }
-      svg.appendChild(g);
+      ...sups.map((p, idx) => ({ p, color: "var(--bear)", top: idx % 2 === 0 })),
+      ...ress.map((p, idx) => ({ p, color: "var(--bull)", top: idx % 2 === 1 }))
+    ];
+    nodes.forEach((n) => {
+      const cx = mapX(n.p);
+      svg.appendChild(svgEl("g", { class: "ladder-node" }, [
+        svgEl("line", { x1: cx, y1: 64, x2: cx, y2: n.top ? 42 : 86, stroke: n.color, "stroke-width": 1.2, opacity: "0.7" }),
+        svgEl("circle", { cx, cy: 64, r: 4.5, fill: n.color }),
+        svgEl("text", { x: Math.max(42, Math.min(638, cx)), y: n.top ? 35 : 99, "text-anchor": "middle", fill: n.color, "font-size": 11, "font-weight": 600, textContent: Number(n.p).toLocaleString("zh-TW") })
+      ]));
     });
 
-    // 多空關鍵線（金銅色垂直標尺）
     if (keyLine > 0) {
       const kx = mapX(keyLine);
-      const clampedKx = Math.max(66, Math.min(614, kx));
       svg.appendChild(svgEl("g", { class: "ladder-node" }, [
-        svgEl("title", { textContent: `多空關鍵線 ${keyLine.toLocaleString("zh-TW")}（站上看多、跌破看空）` }),
         svgEl("line", { x1: kx, y1: 22, x2: kx, y2: 102, stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "4 3" }),
         svgEl("circle", { cx: kx, cy: 64, r: 6.5, fill: "var(--accent)", stroke: "var(--bg)", "stroke-width": 2 }),
-        svgEl("text", {
-          x: clampedKx, y: 15, "text-anchor": "middle",
-          fill: "var(--accent)", "font-size": 11.5, "font-weight": 700,
-          textContent: "關鍵線 " + keyLine.toLocaleString("zh-TW")
-        })
+        svgEl("text", { x: Math.max(66, Math.min(614, kx)), y: 15, "text-anchor": "middle", fill: "var(--accent)", "font-size": 11.5, "font-weight": 700, textContent: "關鍵線 " + keyLine.toLocaleString("zh-TW") })
       ]));
     }
-
-    // 夜盤／基準現價指標
     if (anchor > 0) {
       const ax = mapX(anchor);
-      const clampedAx = Math.max(58, Math.min(622, ax));
-      const diffA = Math.round(anchor - keyLine);
       svg.appendChild(svgEl("g", { class: "ladder-node" }, [
-        svgEl("title", { textContent: `${brief.anchorLabel} ${Math.round(anchor).toLocaleString("zh-TW")}（距關鍵線 ${diffA >= 0 ? "+" : ""}${diffA} 點）` }),
-        svgEl("polygon", {
-          points: `${ax},52 ${ax + 6},64 ${ax},76 ${ax - 6},64`,
-          fill: "var(--fg)", stroke: "var(--bg)", "stroke-width": 1.5
-        }),
-        svgEl("text", {
-          x: clampedAx, y: 118, "text-anchor": "middle",
-          fill: "var(--fg)", "font-size": 11.5, "font-weight": 700,
-          textContent: "現價 " + Math.round(anchor).toLocaleString("zh-TW")
-        })
+        svgEl("polygon", { points: `${ax},52 ${ax + 6},64 ${ax},76 ${ax - 6},64`, fill: "var(--fg)", stroke: "var(--bg)", "stroke-width": 1.5 }),
+        svgEl("text", { x: Math.max(58, Math.min(622, ax)), y: 118, "text-anchor": "middle", fill: "var(--fg)", "font-size": 11.5, "font-weight": 700, textContent: "現價 " + Math.round(anchor).toLocaleString("zh-TW") })
       ]));
     }
-
     return svg;
   }
 
-  /* 頁籤 1：今日總覽 */
   function renderOverview() {
     const root = document.getElementById("panel-overview");
+    if (!root) return;
     root.innerHTML = "";
-    const rep = data.baselineReport;
     const brief = window.TW_DAILY_BRIEF || null;
-    const allLessons = data.curriculum.flatMap((c) => c.lessons);
-    const doneCount = allLessons.filter((l) => playbookState.lessonStatus[l.id] === "done").length;
 
-    // 編輯式報頭 ＋ 隔夜美股與匯率行情條
-    const mastheadLeft = el("div", null, [
-      el("h1", { className: "masthead-title", textContent: "台股四維度實戰終端 · 今日作戰台" }),
-      el("p", {
-        className: "masthead-meta",
-        textContent: brief
-          ? ("06:00 盤前早報更新：" + brief.generatedAt + " ｜ " + brief.headline)
-          : (rep.dateLabel + " ｜ " + rep.headline)
-      })
-    ]);
+    if (!brief || !brief.meta || !brief.playbook || !brief.radar || !Array.isArray(brief.metrics)) {
+      root.appendChild(
+        el("div", { className: "card" }, [
+          el("h1", { textContent: "戰情早報載入失敗" }),
+          el("p", { className: "muted-text", textContent: "無法取得完整 v2 早報契約資料，請檢查 data/daily_brief.json 或稍後重新整理。系統已停用任何靜態寫死點位備援。" })
+        ])
+      );
+      return;
+    }
 
-    const tickerStrip = brief && (brief.usMarkets || []).length
+    const mobDate = document.getElementById("mobile-brief-date");
+    const mobPdf = document.getElementById("mobile-pdf-link");
+    if (mobDate) mobDate.textContent = "資料日 " + brief.meta.marketAsOfDate;
+    if (mobPdf && brief.meta.pdfPath) mobPdf.setAttribute("href", "./" + brief.meta.pdfPath);
+
+    const usTickers = ["SOX", "IXIC", "GSPC", "TSM", "USD/TWD"];
+    const tickerMetrics = brief.metrics.filter((m) => usTickers.includes(m.ticker));
+    const tickerStrip = tickerMetrics.length
       ? el("div", { className: "ticker-strip", "aria-label": "隔夜美股與匯率快照" },
-          brief.usMarkets.map((m) =>
+          tickerMetrics.map((m) =>
             el("div", { className: "ticker-cell" }, [
-              el("span", { className: "ticker-name", textContent: m.label }),
-              el("span", { className: "ticker-price", textContent: Number(m.price).toLocaleString("zh-TW") }),
+              el("span", { className: "ticker-name", textContent: m.label + " · " + m.asOfDate.slice(5) }),
+              el("span", { className: "ticker-price", textContent: Number(m.value).toLocaleString("zh-TW") + (m.unit ? " " + m.unit : "") }),
               el("span", {
-                className: "ticker-chg " + (m.changePct >= 0 ? "text-bull" : "text-bear"),
-                textContent: (m.changePct >= 0 ? "+" : "") + m.changePct + "%"
+                className: "ticker-chg " + ((m.changePct || 0) >= 0 ? "text-bull" : "text-bear"),
+                textContent: ((m.changePct || 0) >= 0 ? "+" : "") + m.changePct + "%"
               })
             ])
           )
         )
       : null;
 
-    root.appendChild(el("div", { className: "masthead" }, [mastheadLeft, tickerStrip]));
-
-    if (brief) {
-      const macd = brief.twii?.macd || {};
-      const tx = brief.taifexNight;
-      const ladderSvg = buildPriceLadderSvg(brief);
-
-      const leftStage = el("div", { className: "stage-col" }, [
-        el("div", { className: "stage-head" }, [
-          el("h2", { textContent: "今日 06:00 台指期與美股盤前早報" }),
-          el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;" }, [
-            el("span", { className: "tag tone-gold num", textContent: brief.tradeDate + " · " + brief.anchorLabel }),
-            el("a", {
-              className: "btn ghost sm",
-              href: "./reports/daily/" + encodeURIComponent(brief.tradeDate) + ".pdf",
-              target: "_blank",
-              rel: "noopener",
-              textContent: "下載今日 A4 PDF"
-            })
-          ])
+    root.appendChild(
+      el("div", { className: "masthead" }, [
+        el("div", null, [
+          el("h1", { className: "masthead-title", textContent: "台股四維度實戰終端 · 今日戰情" }),
+          el("p", {
+            className: "masthead-meta",
+            textContent: `早報日 ${brief.meta.briefDate} · 市場基準日 ${brief.meta.marketAsOfDate} ｜ ${brief.headline}`
+          })
         ]),
-        el("div", { className: "keyline-hero" }, [
-          el("div", { className: "keyline-main" }, [
-            el("span", { className: "keyline-label", textContent: "多空關鍵線" }),
-            el("strong", { className: "keyline-number", textContent: Number(brief.keyLine).toLocaleString("zh-TW") }),
-            el("span", { className: "keyline-note", textContent: brief.keyLineNote })
-          ]),
-          el("span", { className: "tag tone-red num", textContent: "往上第一關滿足點 " + Number(brief.firstTargetUp).toLocaleString("zh-TW") })
-        ]),
-        el("div", { className: "keyline-metrics" }, [
-          tx
-            ? `台指期夜盤收 ${Math.round(tx.close).toLocaleString("zh-TW")}（${tx.diff >= 0 ? "+" : ""}${tx.diff} / ${tx.diffRate >= 0 ? "+" : ""}${tx.diffRate}% · 高 ${Math.round(tx.high).toLocaleString("zh-TW")} / 低 ${Math.round(tx.low).toLocaleString("zh-TW")}）`
-            : `加權收盤 ${Number(brief.twii.price).toLocaleString("zh-TW")}`,
-          ` ｜ RSI(14)：${brief.twii.rsi14}（${brief.twii.rsiNote}）`,
-          ` ｜ MACD：DIF ${macd.dif} / DEA ${macd.dea}（${macd.status}）`
-        ]),
-        ladderSvg
-          ? el("div", { className: "ladder-wrap" }, [
-              el("div", { className: "ladder-head" }, [
-                el("strong", { textContent: "台指期近身價位雷達尺" }),
-                el("span", { className: "muted-text", style: "font-size:12px;", textContent: "移動游標至節點查看距關鍵線點數差" })
-              ]),
-              ladderSvg,
-              el("div", { className: "ladder-legend" }, [
-                el("span", null, [el("i", { className: "ladder-dot", style: "background:var(--bear);" }), "綠點：支撐防線"]),
-                el("span", null, [el("i", { className: "ladder-dot", style: "background:var(--accent);" }), "金線：多空分水嶺"]),
-                el("span", null, [el("i", { className: "ladder-dot", style: "background:var(--fg);" }), "菱形：夜盤／基準現價"]),
-                el("span", null, [el("i", { className: "ladder-dot", style: "background:var(--bull);" }), "紅點：上檔壓力"])
-              ])
-            ])
-          : null,
-        el("div", { className: "level-matrix" }, [
-          el("div", null, [
-            el("strong", { className: "text-bear", style: "font-size:13px;", textContent: "支撐點位列（由低到高）" }),
-            el("div", { className: "level-row" },
-              (brief.supports || []).map((v) => el("span", { className: "level-chip text-bear", textContent: Number(v).toLocaleString("zh-TW") }))
-            )
-          ]),
-          el("div", null, [
-            el("strong", { className: "text-bull", style: "font-size:13px;", textContent: "壓力點位列（由近到遠）" }),
-            el("div", { className: "level-row" },
-              (brief.pressures || []).map((v) => el("span", { className: "level-chip text-bull", textContent: Number(v).toLocaleString("zh-TW") }))
-            )
-          ])
-        ]),
-        brief.summary
-          ? el("div", { className: "ai-summary-panel" }, [
-              el("div", { className: "stage-head", style: "margin-bottom:8px;" }, [
-                el("strong", { style: "font-size:14px;", textContent: "盤前催化劑與雙週期提醒" }),
-                el("span", {
-                  className: "tag " + (brief.summary.mode === "gemini" ? "tone-blue" : "tone-amber"),
-                  textContent: brief.summary.mode === "gemini" ? "AI 摘要" : "規則引擎"
-                })
-              ]),
-              el("ul", { className: "ai-quote-list" },
-                (brief.summary.catalysts || []).map((c) => el("li", { textContent: c }))
-              ),
-              el("div", { className: "dual-reminders" }, [
-                el("div", { className: "reminder-cell", textContent: brief.summary.coreReminder }),
-                el("div", { className: "reminder-cell", textContent: brief.summary.satelliteReminder })
-              ])
-            ])
-          : null
-      ]);
-
-      const rightStage = el("div", { className: "stage-col stage-col-right" }, [
-        el("div", { className: "wire-block" }, [
-          el("div", { className: "stage-head", style: "margin-bottom:6px;" }, [
-            el("h2", { style: "font-size:1.02rem;", textContent: "近 7 日重大事件節點雷達" }),
-            el("span", {
-              className: "muted-text num",
-              style: "font-size:12px;",
-              textContent: (brief.upcomingEvents || []).length ? ("共 " + brief.upcomingEvents.length + " 項") : "無重大排程"
-            })
-          ]),
-          (brief.upcomingEvents || []).length
-            ? el("div", { className: "event-timeline" },
-                brief.upcomingEvents.map((ev) =>
-                  el("div", { className: "event-row" }, [
-                    el("span", {
-                      className: "tag num " + (ev.impact === "high" ? "tone-red" : "tone-amber"),
-                      textContent: ev.countdown
-                    }),
-                    el("div", { className: "event-body" }, [
-                      el("div", { className: "event-title", textContent: ev.dateLabel + " · " + ev.title }),
-                      el("div", { className: "event-note", textContent: ev.note })
-                    ])
-                  ])
-                )
-              )
-            : el("p", { className: "muted-text", style: "font-size:12.5px;", textContent: "未來 7 日無 FOMC／CPI／非農／月結算／營收截止或景氣燈號公布，操作回歸量價結構與關鍵點位。" })
-        ]),
-        (brief.news || []).length
-          ? el("div", { className: "wire-block" }, [
-              el("div", { className: "stage-head", style: "margin-bottom:6px;" }, [
-                el("h2", { style: "font-size:1.02rem;", textContent: "隔夜關鍵新聞（" + brief.news.length + " 則）" }),
-                el("span", { className: "muted-text", style: "font-size:12px;", textContent: "點擊開啟原文" })
-              ]),
-              el("div", { className: "news-wire" },
-                brief.news.map((n) =>
-                  el("a", {
-                    className: "news-wire-row",
-                    href: n.link,
-                    target: "_blank",
-                    rel: "noopener noreferrer"
-                  }, [
-                    el("div", { className: "news-wire-top" }, [
-                      el("span", { className: "tag tone-blue", style: "font-size:11px; padding:1px 6px;", textContent: n.tag }),
-                      el("span", { className: "news-meta", textContent: n.source + " · " + n.publishedAt })
-                    ]),
-                    el("span", { className: "news-wire-title", textContent: n.title })
-                  ])
-                )
-              )
-            ])
-          : null
-      ]);
-
-      root.appendChild(el("section", { className: "brief-stage", "aria-label": "每日盤前作戰簡報" }, [leftStage, rightStage]));
-    }
-
-    const hasFin = Boolean(financeData && financeData.summary);
-    const twii = brief?.twii || null;
-    const twiiUp = (twii?.change || 0) >= 0;
-    const twiiDateLabel = twii?.date ? twii.date.slice(5).replace("-", "/") : "最新";
-    const kpiGrid = el("div", { className: "grid-4" }, [
-      el("div", { className: "kpi-card hover-lift" }, [
-        el("div", { className: "kpi-label", textContent: "加權指數收盤 (" + twiiDateLabel + ")" }),
-        el("div", {
-          className: "kpi-val " + (twii ? (twiiUp ? "text-bull" : "text-bear") : "text-bear"),
-          textContent: twii ? Number(twii.price).toLocaleString("zh-TW", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "41,252.01"
-        }),
-        el("div", {
-          className: "kpi-sub num",
-          textContent: twii
-            ? ((twii.change >= 0 ? "+" : "") + twii.change + " (" + (twii.changePct >= 0 ? "+" : "") + twii.changePct + "%) · RSI14 " + twii.rsi14)
-            : "-288.03 (-0.69%)"
-        })
-      ]),
-      el("div", { className: "kpi-card hover-lift" }, [
-        el("div", { className: "kpi-label", textContent: "目前適用主劇本" }),
-        el("div", { className: "kpi-val text-amber", textContent: "劇本 B：高檔震盪" }),
-        el("div", { className: "kpi-sub", textContent: "守 40,884 防線 · 靜待 12/9 FOMC" })
-      ]),
-      el("div", { className: "kpi-card hover-lift" }, [
-        el("div", { className: "kpi-label", textContent: "個人真實淨資產" }),
-        el("div", { className: "kpi-val", textContent: hasFin ? fmtNTD(financeData.summary.netWorth) : "登入或匯入解鎖" }),
-        el("div", { className: "kpi-sub num", textContent: hasFin ? "整戶維持率 " + financeData.collateralAndMargin.maintenanceRatioPct.toFixed(2) + "%" : "私密財務不寫死於公開程式碼" })
-      ]),
-      el("div", { className: "kpi-card hover-lift" }, [
-        el("div", { className: "kpi-label", textContent: "28 堂系統學習進度" }),
-        el("div", { className: "kpi-val", textContent: doneCount + " / " + allLessons.length + " 堂" }),
-        el("div", { className: "kpi-sub", textContent: "下一堂重點：1-2 景氣循環與美林時鐘" })
+        tickerStrip
       ])
-    ]);
-    root.appendChild(kpiGrid);
+    );
 
-    const actionGrid = el("div", { className: "grid-2" }, [
-      el("div", { className: "card" }, [
-        el("h2", { textContent: "雙週期今日執行紀律" }),
-        ...data.meta.dualCycleSummary.map((d) =>
-          el("div", { className: "quote-box", style: "font-weight:500;" }, [
-            el("div", { style: "font-weight:700; margin-bottom:4px;", textContent: d.name }),
-            el("div", { className: "muted-text", textContent: d.cadence + " · " + d.focus })
-          ])
-        ),
-        el("div", { className: "lesson-actions", style: "margin-top:12px;" }, [
-          el("button", { className: "btn", type: "button", textContent: isSyncingSheet ? "同步中..." : "一鍵同步 Google 試算表", disabled: isSyncingSheet ? "" : null, onClick: () => syncFromGoogleSheets({ interactive: true }) }),
-          el("button", { className: "btn ghost", type: "button", textContent: "前往資產與維持率壓測", onClick: () => switchTab("assets") }),
-          el("button", { className: "btn ghost", type: "button", textContent: "填寫今日盤後檢核", onClick: () => switchTab("checklist") })
+    const pb = brief.playbook;
+    const inv = pb.invalidationLevel;
+    const tgtUp = pb.firstTargetUp;
+    const wz = pb.watchZone;
+
+    const playbookCard = el("div", { className: "card" }, [
+      el("div", { className: "stage-head" }, [
+        el("h2", { textContent: "今日作戰劇本與失效防守線" }),
+        el("div", { className: "lesson-actions" }, [
+          el("span", { className: "tag tone-gold num", textContent: brief.meta.briefDate + " · " + brief.anchorLabel }),
+          el("a", { className: "btn ghost sm", href: "./" + brief.meta.pdfPath, target: "_blank", rel: "noopener", textContent: "下載今日 A4 PDF" })
         ])
       ]),
-      el("div", { className: "card" }, [
-        el("h2", { textContent: "四維度即時燈號摘要" }),
-        ...rep.signals.map((s) =>
-          el("div", { style: "padding:8px 0; border-bottom:1px solid var(--line2);" }, [
-            el("div", { className: "signal-head", style: "margin-bottom:4px;" }, [
-              el("strong", { textContent: s.dimension }),
-              el("span", { className: "tag tone-" + s.tone, textContent: s.status })
-            ]),
-            el("p", { className: "muted-text", textContent: s.summary })
-          ])
-        )
-      ])
+      el("div", { className: "keyline-hero" }, [
+        el("div", { className: "keyline-main" }, [
+          el("span", { className: "keyline-label", textContent: "多空關鍵線" }),
+          el("strong", { className: "keyline-number", textContent: Number(brief.keyLine).toLocaleString("zh-TW") }),
+          el("span", { className: "keyline-note", textContent: brief.keyLineNote })
+        ]),
+        el("span", { className: "tag tone-red num", textContent: `${tgtUp.label} ${Number(tgtUp.price).toLocaleString("zh-TW")}` })
+      ]),
+      el("div", { className: "playbook-trio" }, [
+        el("div", { className: "playbook-cell" }, [
+          el("div", { className: "playbook-cell-label", textContent: "主軸格局" }),
+          el("div", { className: "playbook-cell-val", textContent: pb.regime })
+        ]),
+        el("div", { className: "playbook-cell is-good" }, [
+          el("div", { className: "playbook-cell-label", textContent: wz.label }),
+          el("div", { className: "playbook-cell-val num", textContent: `${Number(wz.low).toLocaleString("zh-TW")} 至 ${Number(wz.high).toLocaleString("zh-TW")}` }),
+          el("div", { className: "playbook-cell-sub", textContent: wz.summary })
+        ]),
+        el("div", { className: "playbook-cell is-danger" }, [
+          el("div", { className: "playbook-cell-label", textContent: inv.label }),
+          el("div", { className: "playbook-cell-val num text-bull", textContent: Number(inv.price).toLocaleString("zh-TW") + " 點" }),
+          el("div", { className: "playbook-cell-sub", textContent: inv.rule })
+        ])
+      ]),
+      el("ul", { className: "ai-quote-list" }, (pb.summaryBullets || []).map((b) => el("li", { textContent: b })))
     ]);
-    root.appendChild(actionGrid);
 
-    if (data.systemCharter) {
-      const ch = data.systemCharter;
-      root.appendChild(
-        el("div", { className: "card" }, [
-          el("div", { className: "signal-head" }, [
-            el("h2", { style: "margin:0;", textContent: ch.title }),
-            el("button", {
-              className: "btn ghost sm",
-              type: "button",
-              textContent: "閱讀波浪 / 斐波 / MACD / RSI 教材",
-              onClick: () => {
-                showLessonModalId = "2-3";
-                renderCurriculum();
-                switchTab("curriculum");
-              }
-            })
-          ]),
-          el("div", { className: "grid-2", style: "margin-bottom:0;" }, [
-            el("div", null, [
-              el("h3", { textContent: "核心倉位憲章（0050／正二，週線為主）" }),
-              el("ul", { style: "margin:6px 0 0; padding-left:18px;" }, ch.coreRules.map((r) => el("li", { className: "muted-text", textContent: r })))
+    const coreMetricIds = new Set(["taiex", "taiex_rsi14", "tx_night", "etf_0050", "etf_00631l", "etf_00685l"]);
+    const coreMetrics = brief.metrics.filter((m) => coreMetricIds.has(m.id));
+    const metricsSection = el("div", { className: "card" }, [
+      el("div", { className: "stage-head" }, [
+        el("h2", { textContent: "市場基準數據卡" }),
+        el("span", { className: "muted-text num", textContent: "基準日 " + brief.meta.marketAsOfDate })
+      ]),
+      el("div", { className: "grid-3", style: "margin-bottom:0;" },
+        coreMetrics.map((m) => {
+          const chg = m.changePct;
+          const hasChg = chg !== null && chg !== undefined;
+          return el("div", { className: "metric-card-v2" }, [
+            el("div", { className: "metric-card-head" }, [
+              el("span", { className: "metric-card-label", textContent: m.label }),
+              el("span", { className: "metric-card-source", textContent: m.source })
             ]),
-            el("div", null, [
-              el("h3", { textContent: "衛星小部位憲章（早報關鍵線＋60分K）" }),
-              el("ul", { style: "margin:6px 0 0; padding-left:18px;" }, ch.satelliteRules.map((r) => el("li", { className: "muted-text", textContent: r })))
-            ])
+            el("div", { className: "metric-card-val-row" }, [
+              el("strong", { className: "metric-card-val num", textContent: Number(m.value).toLocaleString("zh-TW") + (m.unit ? " " + m.unit : "") }),
+              hasChg ? el("span", { className: "num " + (chg >= 0 ? "text-bull" : "text-bear"), style: "font-weight:700;font-size:13.5px;", textContent: (chg >= 0 ? "+" : "") + chg + "%" }) : null
+            ]),
+            el("div", { className: "metric-card-meta num", textContent: `${m.ticker} · ${m.timeframe} · ${m.asOfDate}` })
+          ]);
+        })
+      )
+    ]);
+
+    const dimMeta = [
+      { key: "macro", title: "維度一：總經與資金面" },
+      { key: "valuation", title: "維度二：大盤估值與結構" },
+      { key: "chips", title: "維度三：大盤籌碼面" },
+      { key: "technical", title: "維度四：技術與動能面" }
+    ];
+    const dimsCard = el("div", { className: "card" }, [
+      el("div", { className: "stage-head" }, [
+        el("h2", { textContent: "四維度市場環境燈號" }),
+        el("span", { className: "muted-text", textContent: "含 TTL 新鮮度檢核" })
+      ]),
+      ...dimMeta.map((dm) => {
+        const d = brief.fourDimensions[dm.key];
+        const fresh = computeDimFreshness(brief.meta.briefDate, d);
+        const tone = fresh.isStale ? "amber" : (d.status === "bullish" ? "green" : d.status === "bearish" ? "red" : d.status === "caution" ? "amber" : "blue");
+        return el("div", { style: "padding:9px 0; border-bottom:1px solid var(--line2);" }, [
+          el("div", { className: "signal-head", style: "margin-bottom:4px;" }, [
+            el("strong", { textContent: dm.title }),
+            el("span", { className: "tag tone-" + tone, textContent: fresh.badgeText })
+          ]),
+          el("p", { className: "muted-text", textContent: d.summary }),
+          el("div", { className: "muted-text num", style: "font-size:13px;margin-top:3px;", textContent: fresh.metaText })
+        ]);
+      })
+    ]);
+
+    const summaryCard = brief.summary
+      ? el("div", { className: "card" }, [
+          el("div", { className: "stage-head" }, [
+            el("h2", { textContent: "盤前催化劑與雙週期提醒" }),
+            el("span", { className: "tag " + (brief.summary.mode === "gemini" ? "tone-blue" : "tone-amber"), textContent: brief.summary.mode === "gemini" ? "AI 摘要" : "規則引擎" })
+          ]),
+          el("ul", { className: "ai-quote-list" }, (brief.summary.catalysts || []).map((c) => el("li", { textContent: c }))),
+          el("div", { className: "dual-reminders" }, [
+            el("div", { className: "reminder-cell", textContent: brief.summary.coreReminder }),
+            el("div", { className: "reminder-cell", textContent: brief.summary.satelliteReminder })
           ])
+        ])
+      : null;
+
+    // 右欄：點擊式近身雷達（±5% 內）＋ 遠期結構折疊 ＋ 事件 ＋ 新聞 ＋ A4 歸檔
+    const nearLevels = brief.radar.nearLevels || [];
+    const farLevels = brief.radar.farLevels || [];
+    const allLevels = [...nearLevels, ...farLevels];
+    if (allLevels.length && !allLevels.some((l) => l.price === selectedRadarPrice)) {
+      const closest = nearLevels.slice().sort((a, b) => Math.abs(a.distancePct) - Math.abs(b.distancePct))[0] || allLevels[0];
+      selectedRadarPrice = closest.price;
+    }
+
+    const detailBox = el("div", { className: "radar-detail-panel", id: "radar-detail-panel", "aria-live": "polite" });
+    function renderRadarDetail() {
+      detailBox.innerHTML = "";
+      const sel = allLevels.find((l) => l.price === selectedRadarPrice) || allLevels[0];
+      if (!sel) return;
+      const distStr = (sel.distancePct >= 0 ? "+" : "") + sel.distancePct.toFixed(2) + "%";
+      detailBox.appendChild(
+        el("div", { className: "radar-detail-head" }, [
+          el("strong", { textContent: `${sel.title} · ${Number(sel.price).toLocaleString("zh-TW")} 點` }),
+          el("span", { className: "tag num " + (sel.type === "support" ? "tone-green" : "tone-red"), textContent: (sel.type === "support" ? "支撐 " : "壓力 ") + distStr })
         ])
       );
+      detailBox.appendChild(el("p", { className: "muted-text", textContent: "技術意義：" + sel.meaning }));
+      detailBox.appendChild(el("p", { style: "margin:4px 0 0; font-size:13.5px; font-weight:600;", textContent: "對應動作：" + sel.action }));
     }
+
+    function makeRadarButtons(list) {
+      return el("div", { className: "radar-btn-grid" }, list.map((lvl) => {
+        const active = lvl.price === selectedRadarPrice;
+        const dist = (lvl.distancePct >= 0 ? "+" : "") + lvl.distancePct.toFixed(2) + "%";
+        return el("button", {
+          type: "button",
+          className: `radar-level-btn is-${lvl.type}${active ? " is-active" : ""}`,
+          "aria-pressed": active ? "true" : "false",
+          onClick: () => {
+            selectedRadarPrice = lvl.price;
+            renderOverview();
+          }
+        }, [
+          el("span", { className: "radar-badge", textContent: lvl.type === "support" ? "支" : "壓" }),
+          el("span", { textContent: Number(lvl.price).toLocaleString("zh-TW") }),
+          el("span", { className: "muted-text num", style: "font-size:13px;", textContent: dist })
+        ]);
+      }));
+    }
+
+    const ladderSvg = buildPriceLadderSvg(brief, nearLevels);
+    const radarCard = el("div", { className: "card" }, [
+      el("div", { className: "stage-head" }, [
+        el("h2", { textContent: "台指期近身價位雷達（±" + brief.radar.windowPct + "%）" }),
+        el("span", { className: "muted-text num", textContent: "基準 " + Number(brief.radar.anchorPrice).toLocaleString("zh-TW") })
+      ]),
+      ladderSvg ? el("div", { className: "ladder-wrap", style: "margin-top:0;" }, [ladderSvg]) : null,
+      el("p", { className: "muted-text", style: "margin-top:6px;", textContent: "點擊或使用鍵盤選擇任一點位，查看技術意義與應對動作：" }),
+      makeRadarButtons(nearLevels),
+      detailBox,
+      farLevels.length
+        ? el("details", { className: "far-levels-details" }, [
+            el("summary", { textContent: `展開遠期結構（距離大於 ${brief.radar.windowPct}%，共 ${farLevels.length} 條）` }),
+            makeRadarButtons(farLevels)
+          ])
+        : null
+    ]);
+    renderRadarDetail();
+
+    const eventsList = brief.events || [];
+    const eventsCard = el("div", { className: "card" }, [
+      el("div", { className: "stage-head" }, [
+        el("h2", { textContent: "未來事件節點雷達" }),
+        el("span", { className: "muted-text num", textContent: eventsList.length ? "共 " + eventsList.length + " 項" : "無排程" })
+      ]),
+      eventsList.length
+        ? el("div", { className: "event-timeline" }, eventsList.map((ev) =>
+            el("div", { className: "event-row" }, [
+              el("span", { className: "tag num " + (ev.impact === "high" ? "tone-red" : "tone-amber"), textContent: ev.countdown }),
+              el("div", { className: "event-body" }, [
+                el("div", { className: "event-title", textContent: ev.dateLabel + " · " + ev.title }),
+                el("div", { className: "event-note", textContent: ev.note })
+              ])
+            ])
+          ))
+        : el("p", { className: "muted-text", textContent: "未來兩週無重大排程事件，操作回歸量價結構與關鍵點位。" })
+    ]);
+
+    const newsCard = (brief.news || []).length
+      ? el("div", { className: "card" }, [
+          el("div", { className: "stage-head" }, [
+            el("h2", { textContent: "隔夜關鍵新聞（" + brief.news.length + " 則）" }),
+            el("span", { className: "muted-text", textContent: "點擊開啟原文" })
+          ]),
+          el("div", { className: "news-wire" }, brief.news.map((n) =>
+            el("a", { className: "news-wire-row", href: n.link, target: "_blank", rel: "noopener noreferrer" }, [
+              el("div", { className: "news-wire-top" }, [
+                el("span", { className: "tag tone-blue", textContent: n.tag }),
+                el("span", { className: "news-meta", textContent: n.source + " · " + n.publishedAt })
+              ]),
+              el("span", { className: "news-wire-title", textContent: n.title })
+            ])
+          ))
+        ])
+      : null;
+
+    root.appendChild(
+      el("div", { className: "v2-dashboard-grid" }, [
+        el("div", { className: "v2-col" }, [playbookCard, metricsSection, dimsCard, summaryCard]),
+        el("div", { className: "v2-col" }, [radarCard, eventsCard, newsCard])
+      ])
+    );
   }
 
-  /* 頁籤 2：資產與風控 */
   function handleSeedFileImport(file) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        if (!parsed.summary || !Array.isArray(parsed.holdings)) {
-          throw new Error("格式不符 local_assets_seed.json 結構");
-        }
+        if (!parsed.summary || !Array.isArray(parsed.holdings)) throw new Error("格式不符 local_assets_seed.json 結構");
         saveFinance(parsed, "已載入資產紀錄表資料");
         renderAll();
       } catch (err) {
@@ -913,401 +886,421 @@
 
   function renderAssets() {
     const root = document.getElementById("panel-assets");
+    if (!root) return;
     root.innerHTML = "";
 
-    const fileInput = el("input", {
-      type: "file",
-      accept: "application/json",
-      hidden: "",
-      onChange: (e) => handleSeedFileImport(e.target.files?.[0])
-    });
+    const brief = window.TW_DAILY_BRIEF || null;
+    const invPrice = Number(brief?.playbook?.invalidationLevel?.price || 0);
+    const anchorPrice = Number(brief?.radar?.anchorPrice || brief?.anchorClose || 0);
+    const invShockPct = invPrice > 0 && anchorPrice > 0 ? Math.round(((invPrice - anchorPrice) / anchorPrice) * 1000) / 10 : -5.0;
 
+    const fileInput = el("input", { type: "file", accept: "application/json", hidden: "", onChange: (e) => handleSeedFileImport(e.target.files?.[0]) });
     const savedId = getSavedSpreadsheetId();
-    const sheetUrlInput = el("input", {
-      type: "text",
-      value: savedId,
-      placeholder: "貼上 Google 試算表網址或 ID（僅存於你的雲端空間）",
-      style: "min-width:280px; flex:1;"
-    });
+    const sheetUrlInput = el("input", { type: "text", value: savedId, "aria-label": "Google 試算表網址或 ID", placeholder: "選填：貼上 Google 試算表網址或 ID（僅存於個人雲端）" });
 
-    if (!financeData) {
-      const lock = el("div", { className: "lock-box" }, [
-        el("span", { className: "tag tone-blue", textContent: "隱私隔離與自動擷取" }),
-        el("h2", { style: "margin-top:12px;", textContent: "個人資產與質押維持率資料已鎖定" }),
-        el("p", {
-          className: "muted-text",
-          textContent: "為確保 GitHub 公開頁面完全不包含個人財務數字，登入 Google 後可直接從你的試算表自動擷取，或自 Firestore 讀取雲端紀錄。"
-        }),
-        el("div", { style: "margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;" }, [sheetUrlInput]),
-        el("div", { className: "lock-actions" }, [
-          el("button", {
-            className: "btn",
-            type: "button",
-            textContent: isSyncingSheet ? "同步中..." : "登入並直接擷取 Google 試算表",
-            disabled: isSyncingSheet ? "" : null,
-            onClick: () => {
-              const id = setSavedSpreadsheetId(sheetUrlInput.value);
-              if (id) syncFromGoogleSheets({ interactive: true, spreadsheetId: id });
-              else signInWithGoogle(false);
-            }
-          }),
-          el("label", { className: "btn ghost" }, ["備援：匯入本機 JSON", fileInput])
-        ])
-      ]);
-      root.appendChild(lock);
-      return;
-    }
-
-    const fin = financeData;
-    const sum = fin.summary;
-    const col = fin.collateralAndMargin;
-    const cf = fin.cashflow;
-
-    // 頂部同步工具列
     root.appendChild(
       el("div", { className: "hero-head" }, [
         el("div", { className: "signal-head", style: "flex-wrap:wrap;" }, [
           el("div", null, [
             el("h1", { textContent: "個人資產與質押維持率風控台" }),
-            el("p", { textContent: "資料更新：" + (fin.updatedAt || "未標註") + " ｜ 家人擔保品已獨立分區，僅計維持率不計入個人淨資產" })
+            el("p", { textContent: "免登入即可於本機完成 3 步驟部位試算、極端下跌壓測與減碼紅線檢核。" })
           ]),
           el("div", { className: "lesson-actions" }, [
             el("button", {
-              className: "btn sm",
-              type: "button",
-              textContent: isSyncingSheet ? "同步擷取中..." : "一鍵同步 Google 試算表",
-              disabled: isSyncingSheet ? "" : null,
+              className: "btn sm", id: "btn-load-sample-risk", type: "button", textContent: "載入範例部位",
               onClick: () => {
-                const id = setSavedSpreadsheetId(sheetUrlInput.value) || savedId;
-                syncFromGoogleSheets({ interactive: true, spreadsheetId: id });
+                riskSim = { stockWan: "180", cashWan: "25", debtWan: "50", lev2xPct: "45", isSample: true, updatedAt: null };
+                stressMarketPct = -10;
+                saveLocalRiskSim(riskSim);
+                renderAssets();
+                showToast("已載入範例部位至本機暫存");
               }
             }),
-            el("label", { className: "btn ghost sm" }, ["備援匯入 JSON", fileInput]),
             el("button", {
-              className: "btn danger sm",
-              type: "button",
-              textContent: "清除本機快取",
+              className: "btn ghost sm", id: "btn-reset-risk", type: "button", textContent: "清空重設",
               onClick: () => {
-                financeData = null;
-                localStorage.removeItem(STORAGE_FINANCE_KEY);
-                renderAll();
-                showToast("已清除本機快取的資產資料");
+                riskSim = defaultRiskSim();
+                stressMarketPct = -10;
+                stressExtraRepay = 0;
+                saveLocalRiskSim(riskSim);
+                renderAssets();
+                showToast("已清空本機試算參數");
               }
             })
           ])
-        ]),
-        el("div", { style: "margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;" }, [
-          el("span", { className: "muted-text", textContent: "試算表來源：" }),
-          sheetUrlInput,
-          el("button", {
-            className: "btn ghost sm",
-            type: "button",
-            textContent: "儲存來源並同步",
-            onClick: () => {
-              const id = setSavedSpreadsheetId(sheetUrlInput.value);
-              if (!id) {
-                showToast("無法識別試算表網址或 ID");
-                return;
-              }
-              syncFromGoogleSheets({ interactive: true, spreadsheetId: id });
-            }
-          })
         ])
       ])
     );
 
-    // 4 個核心 KPI
     root.appendChild(
-      el("div", { className: "grid-4" }, [
-        el("div", { className: "kpi-card" }, [
-          el("div", { className: "kpi-label", textContent: "真實淨資產（股票＋備用金－負債）" }),
-          el("div", { className: "kpi-val", textContent: fmtNTD(sum.netWorth) }),
-          el("div", { className: "kpi-sub num", textContent: "負債比 " + sum.debtRatioPct + "% · 備用金 " + fmtNTD(cf.emergencyFund) })
+      el("div", { className: "sync-banner" }, [
+        el("div", null, [
+          el("strong", { textContent: currentUser ? "雲端同步模式 · " + syncStatusText : "本機試算模式 · 登入以跨裝置同步" }),
+          currentUser && playbookState.updatedAt
+            ? el("span", { className: "muted-text num", textContent: "（上次同步：" + playbookState.updatedAt.slice(0, 16).replace("T", " ") + "）" })
+            : null
         ]),
-        el("div", { className: "kpi-card" }, [
-          el("div", { className: "kpi-label", textContent: "個人股票現值／未實現損益" }),
-          el("div", { className: "kpi-val " + (sum.stockUnrealizedPnl >= 0 ? "text-bull" : "text-bear"), textContent: fmtNTD(sum.stockAssets) }),
-          el("div", { className: "kpi-sub num", textContent: "損益 " + fmtNTD(sum.stockUnrealizedPnl) + "（成本 " + fmtNTD(sum.stockCost) + "）" })
-        ]),
-        el("div", { className: "kpi-card" }, [
-          el("div", { className: "kpi-label", textContent: "總負債（質押＋保險借款）" }),
-          el("div", { className: "kpi-val text-amber", textContent: fmtNTD(sum.totalDebt) }),
-          el("div", { className: "kpi-sub num", textContent: "年利息 " + fmtNTD(fin.loans.annualInterestTotal) + " · 質押 " + fmtNTD(fin.loans.pledgeTotal) })
-        ]),
-        el("div", { className: "kpi-card" }, [
-          el("div", { className: "kpi-label", textContent: "整戶擔保維持率" }),
-          el("div", { className: "kpi-val " + (col.maintenanceRatioPct >= 200 ? "text-bear" : "text-amber"), textContent: col.maintenanceRatioPct.toFixed(2) + "%" }),
-          el("div", { className: "kpi-sub num", textContent: "總擔保品 " + fmtNTD(col.totalCollateralValue) + "（距 130% 追繳線餘裕充足）" })
+        el("div", { className: "lesson-actions" }, [
+          !currentUser
+            ? el("button", { className: "btn sm", type: "button", textContent: "Google 登入", onClick: () => signInWithGoogle(false) })
+            : el("button", {
+                className: "btn sm", type: "button", textContent: isSyncingSheet ? "同步中..." : "一鍵同步 Google 試算表", disabled: isSyncingSheet ? "" : null,
+                onClick: () => { const id = setSavedSpreadsheetId(sheetUrlInput.value) || savedId; syncFromGoogleSheets({ interactive: true, spreadsheetId: id }); }
+              }),
+          el("label", { className: "btn ghost sm" }, ["匯入本機 JSON", fileInput])
         ])
       ])
     );
 
-    // 互動即時壓力測試區
-    const price00685Item = fin.holdings.find((h) => h.code === "00685L");
-    const stressValEl = el("div", { className: "grid-3", style: "margin-top:12px; margin-bottom:0;" });
+    const stockIn = el("input", { type: "text", inputmode: "decimal", id: "risk-stock-wan", value: String(riskSim.stockWan || ""), placeholder: "例：180" });
+    const cashIn = el("input", { type: "text", inputmode: "decimal", id: "risk-cash-wan", value: String(riskSim.cashWan || ""), placeholder: "例：25" });
+    const debtIn = el("input", { type: "text", inputmode: "decimal", id: "risk-debt-wan", value: String(riskSim.debtWan || ""), placeholder: "例：50" });
+    const levIn = el("input", { type: "text", inputmode: "decimal", id: "risk-lev-pct", value: String(riskSim.lev2xPct || "0"), placeholder: "例：45" });
+
+    const step3Box = el("div", { id: "risk-step3-output" });
+    const stressOutBox = el("div", { className: "grid-3", style: "margin-top:12px;margin-bottom:0;" });
     const pctLabel = el("strong", { className: "num", textContent: (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%" });
-    const repayLabel = el("strong", { className: "num", textContent: fmtNTD(stressExtraRepay) });
+    const repayLabel = el("strong", { className: "num", textContent: stressExtraRepay + " 萬元" });
 
-    function updateStressView() {
-      const pct = stressMarketPct / 100;
-      const factor00685 = stressBeta2x ? Math.max(0.05, 1 + pct * 2) : Math.max(0.05, 1 + pct);
-      const factorETF = Math.max(0.1, 1 + pct);
+    function computeAndRenderRiskOutputs() {
+      const stock = Math.max(0, parseFloat(stockIn.value) || 0);
+      const cash = Math.max(0, parseFloat(cashIn.value) || 0);
+      const debt = Math.max(0, parseFloat(debtIn.value) || 0);
+      const levPct = Math.min(100, Math.max(0, parseFloat(levIn.value) || 0));
+      const netWan = stock + cash - debt;
+      const baseRatio = debt > 0 ? (stock / debt) * 100 : 999;
 
-      let simCol = 0;
-      col.items.forEach((c) => {
-        if (c.code === "00685L") simCol += c.value * factor00685;
-        else simCol += c.value * factorETF;
-      });
-      let simPersonalStock = 0;
-      fin.holdings.forEach((h) => {
-        if (h.code === "00685L") simPersonalStock += h.marketValue * factor00685;
-        else simPersonalStock += h.marketValue * factorETF;
-      });
+      const mPct = stressMarketPct / 100;
+      const levShare = levPct / 100;
+      const f2x = stressBeta2x ? Math.max(0.05, 1 + mPct * 2) : Math.max(0.05, 1 + mPct);
+      const f1x = Math.max(0.1, 1 + mPct);
+      const simStock = stock * (levShare * f2x + (1 - levShare) * f1x);
+      const drawdownWan = stock - simStock;
+      const simDebt = Math.max(0, debt - stressExtraRepay);
+      const simRatio = simDebt > 0 ? (simStock / simDebt) * 100 : 999;
+      const simNetWan = simStock + cash - simDebt;
 
-      const simPledgeDebt = Math.max(1, fin.loans.pledgeTotal - stressExtraRepay);
-      const simTotalDebt = Math.max(0, sum.totalDebt - stressExtraRepay);
-      const simRatio = (simCol / simPledgeDebt) * 100;
-      const simNetWorth = simPersonalStock + cf.emergencyFund - simTotalDebt;
-      const sim00685Price = price00685Item ? price00685Item.price * factor00685 : 0;
+      stressOutBox.innerHTML = "";
+      stressOutBox.appendChild(el("div", { className: "kpi-card" }, [
+        el("div", { className: "kpi-label", textContent: "情境預估回撤金額" }),
+        el("div", { className: "kpi-val num " + (drawdownWan > 0 ? "text-bear" : "text-bull"), textContent: (drawdownWan >= 0 ? "-" : "+") + Math.abs(drawdownWan).toFixed(1) + " 萬元" }),
+        el("div", { className: "kpi-sub num", textContent: `壓測後股票市值 ${simStock.toFixed(1)} 萬元` })
+      ]));
+      stressOutBox.appendChild(el("div", { className: "kpi-card" }, [
+        el("div", { className: "kpi-label", textContent: "模擬維持率（追繳線 130%）" }),
+        el("div", { className: "kpi-val num " + (simRatio >= 200 ? "text-bear" : simRatio >= 140 ? "text-amber" : "text-bull"), textContent: simDebt > 0 ? simRatio.toFixed(1) + "%" : "無借款" }),
+        el("div", { className: "kpi-sub num", textContent: simDebt > 0 ? `模擬負債 ${simDebt.toFixed(1)} 萬元` : "無斷頭追繳風險" })
+      ]));
+      stressOutBox.appendChild(el("div", { className: "kpi-card" }, [
+        el("div", { className: "kpi-label", textContent: "模擬後淨資產" }),
+        el("div", { className: "kpi-val num", textContent: simNetWan.toFixed(1) + " 萬元" }),
+        el("div", { className: "kpi-sub num", textContent: `含預備金 ${cash.toFixed(1)} 萬元` })
+      ]));
 
-      stressValEl.innerHTML = "";
-      stressValEl.appendChild(
+      const maxLoss1Pct = Math.max(0, netWan * 0.01);
+      const maxLoss2Pct = Math.max(0, netWan * 0.02);
+      const riskLight = debt === 0 ? "安全（無槓桿借款）" : baseRatio >= 200 ? "安全（>= 200%）" : baseRatio >= 140 ? "注意警戒（140% 至 199%）" : "高危追繳區（< 140%）";
+      const riskTone = debt === 0 || baseRatio >= 200 ? "tone-green" : baseRatio >= 140 ? "tone-amber" : "tone-red";
+      const invLineText = invPrice > 0 ? `${Number(invPrice).toLocaleString("zh-TW")} 點` : "今日結構失效防守線";
+
+      step3Box.innerHTML = "";
+      step3Box.appendChild(el("div", { className: "grid-3", style: "margin-bottom:0;" }, [
         el("div", { className: "kpi-card" }, [
-          el("div", { className: "kpi-label", textContent: "模擬後維持率（警戒 140% / 追繳 130%）" }),
-          el("div", { className: "kpi-val " + (simRatio >= 200 ? "text-bear" : simRatio >= 140 ? "text-amber" : "text-bull"), textContent: simRatio.toFixed(2) + "%" }),
-          el("div", { className: "kpi-sub num", textContent: "模擬擔保品 " + fmtNTD(simCol) })
-        ])
-      );
-      stressValEl.appendChild(
+          el("div", { className: "kpi-label", textContent: "衛星單筆最大可承受虧損（1% 至 2%）" }),
+          el("div", { className: "kpi-val num", textContent: `${maxLoss1Pct.toFixed(2)} 至 ${maxLoss2Pct.toFixed(2)} 萬元` }),
+          el("div", { className: "kpi-sub num", textContent: `基準淨資產 ${netWan.toFixed(1)} 萬元` })
+        ]),
         el("div", { className: "kpi-card" }, [
-          el("div", { className: "kpi-label", textContent: "模擬 00685L 價格" }),
-          el("div", { className: "kpi-val", textContent: sim00685Price.toFixed(2) + " 元" }),
-          el("div", { className: "kpi-sub num", textContent: stressBeta2x ? "以加權 2 倍單向估算" : "以 1 倍直接估算" })
-        ])
-      );
-      stressValEl.appendChild(
+          el("div", { className: "kpi-label", textContent: "目前槓桿風險燈號" }),
+          el("div", { style: "margin:4px 0;" }, [el("span", { className: "tag " + riskTone, textContent: riskLight })]),
+          el("div", { className: "kpi-sub num", textContent: debt > 0 ? `目前維持率 ${baseRatio.toFixed(1)}%` : "無質押借款壓力" })
+        ]),
         el("div", { className: "kpi-card" }, [
-          el("div", { className: "kpi-label", textContent: "模擬後個人真實淨資產" }),
-          el("div", { className: "kpi-val", textContent: fmtNTD(simNetWorth) }),
-          el("div", { className: "kpi-sub num", textContent: "模擬總負債 " + fmtNTD(simTotalDebt) })
+          el("div", { className: "kpi-label", textContent: "紀律減碼紅線" }),
+          el("div", { className: "kpi-val num text-bull", textContent: invLineText }),
+          el("div", { className: "kpi-sub", textContent: `跌破 ${invLineText} 且 3 日站不回，或維持率逼近 145% 須分批降正二。` })
         ])
-      );
+      ]));
     }
-    updateStressView();
+
+    function syncRiskInputsToStorage() {
+      riskSim.stockWan = stockIn.value;
+      riskSim.cashWan = cashIn.value;
+      riskSim.debtWan = debtIn.value;
+      riskSim.lev2xPct = levIn.value;
+      saveLocalRiskSim(riskSim);
+      computeAndRenderRiskOutputs();
+    }
+    [stockIn, cashIn, debtIn, levIn].forEach((inp) => inp.addEventListener("input", syncRiskInputsToStorage));
 
     root.appendChild(
-      el("div", { className: "card" }, [
-        el("h2", { textContent: "質押維持率與極端下跌壓力測試" }),
-        el("div", { className: "stress-box" }, [
-          el("div", { className: "grid-2", style: "margin-bottom:8px;" }, [
-            el("div", { className: "field" }, [
-              el("label", null, ["模擬大盤漲跌幅：", pctLabel]),
-              el("input", {
-                type: "range",
-                min: "-40",
-                max: "30",
-                step: "1",
-                value: String(stressMarketPct),
-                onInput: (e) => {
-                  stressMarketPct = Number(e.target.value);
-                  pctLabel.textContent = (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%";
-                  updateStressView();
-                }
-              })
-            ]),
-            el("div", { className: "field" }, [
-              el("label", null, ["模擬額外還款（降低質押本金）：", repayLabel]),
-              el("input", {
-                type: "range",
-                min: "0",
-                max: "200000",
-                step: "5000",
-                value: String(stressExtraRepay),
-                onInput: (e) => {
-                  stressExtraRepay = Number(e.target.value);
-                  repayLabel.textContent = fmtNTD(stressExtraRepay);
-                  updateStressView();
-                }
-              })
-            ])
-          ]),
-          el("label", { className: "check-item", style: "margin:0;" }, [
-            el("input", {
-              type: "checkbox",
-              checked: stressBeta2x ? "" : null,
-              onChange: (e) => {
-                stressBeta2x = e.target.checked;
-                updateStressView();
-              }
-            }),
-            el("span", { textContent: "槓桿型 ETF（代號含 L）以大盤漲跌幅 2 倍連動估算（一般原型 ETF 以 1 倍估算）" })
-          ]),
-          stressValEl
+      el("div", { className: "risk-step-card" }, [
+        el("h2", { style: "margin:0 0 10px;", textContent: "Step 1 · 輸入部位與現金參數" }),
+        el("div", { className: "grid-4", style: "margin-bottom:0;" }, [
+          el("div", { className: "field" }, [el("label", { for: "risk-stock-wan", textContent: "股票總市值" }), el("div", { className: "field-unit-wrap" }, [stockIn, el("span", { className: "field-unit", textContent: "萬元" })])]),
+          el("div", { className: "field" }, [el("label", { for: "risk-cash-wan", textContent: "現金預備金" }), el("div", { className: "field-unit-wrap" }, [cashIn, el("span", { className: "field-unit", textContent: "萬元" })])]),
+          el("div", { className: "field" }, [el("label", { for: "risk-debt-wan", textContent: "質押或槓桿借款" }), el("div", { className: "field-unit-wrap" }, [debtIn, el("span", { className: "field-unit", textContent: "萬元" })])]),
+          el("div", { className: "field" }, [el("label", { for: "risk-lev-pct", textContent: "正二（兩倍槓桿）佔比" }), el("div", { className: "field-unit-wrap" }, [levIn, el("span", { className: "field-unit", textContent: "%" })])])
         ])
       ])
     );
 
-    // 個人持倉與現場更新現價（同步寫入 Firestore）
-    const priceInputs = {};
-    const holdRows = fin.holdings.map((h) => {
-      const inp = el("input", { type: "number", step: "0.01", value: String(h.price), style: "width:100px;" });
-      priceInputs[h.code] = inp;
-      return el("tr", null, [
-        el("td", { className: "num", style: "font-weight:700;", textContent: h.code }),
-        el("td", { className: "num", textContent: h.shares.toLocaleString("zh-TW") }),
-        el("td", { className: "num", textContent: h.avgCost.toFixed(2) }),
-        el("td", null, [inp]),
-        el("td", { className: "num", textContent: fmtNTD(h.marketValue) }),
-        el("td", { className: "num " + (h.pnl >= 0 ? "text-bull" : "text-bear"), textContent: fmtNTD(h.pnl) }),
-        el("td", { className: "num", textContent: `${h.ma.ma5} / ${h.ma.ma20} / ${h.ma.ma60}` })
-      ]);
+    const rangeMarket = el("input", {
+      type: "range", min: "-40", max: "30", step: "1", value: String(stressMarketPct), "aria-label": "模擬大盤漲跌幅",
+      onInput: (e) => { stressMarketPct = Number(e.target.value); pctLabel.textContent = (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%"; computeAndRenderRiskOutputs(); }
     });
 
     root.appendChild(
-      el("div", { className: "card" }, [
-        el("div", { className: "signal-head" }, [
-          el("h2", { style: "margin:0;", textContent: "個人核心持倉明細與均線位階" }),
-          el("button", {
-            className: "btn sm",
-            type: "button",
-            textContent: "儲存新現價並重算",
-            onClick: () => {
-              const updated = JSON.parse(JSON.stringify(fin));
-              updated.holdings.forEach((h) => {
-                const v = parseFloat(priceInputs[h.code].value);
-                if (!Number.isNaN(v) && v > 0) h.price = v;
-              });
-              updated.updatedAt = new Date().toISOString().slice(0, 19).replace("T", " ");
-              saveFinance(updated, "已重算持倉與維持率");
-              renderAssets();
-            }
-          })
-        ]),
-        el("div", { className: "table-wrap" }, [
-          el("table", null, [
-            el("thead", null, [
-              el("tr", null, ["代號", "股數", "均價", "現價（可編輯）", "現值", "未實現損益", "5MA / 20MA / 60MA"].map((x) => el("th", { textContent: x })))
-            ]),
-            el("tbody", null, holdRows)
+      el("div", { className: "risk-step-card" }, [
+        el("div", { className: "stage-head" }, [
+          el("h2", { style: "margin:0;", textContent: "Step 2 · 情境壓力測試（含戰情失效線連動）" }),
+          el("div", { className: "lesson-actions" }, [
+            el("button", { className: "btn ghost sm", type: "button", textContent: "-10%", onClick: () => { stressMarketPct = -10; rangeMarket.value = "-10"; pctLabel.textContent = "-10%"; computeAndRenderRiskOutputs(); } }),
+            el("button", { className: "btn ghost sm", type: "button", textContent: "-20%", onClick: () => { stressMarketPct = -20; rangeMarket.value = "-20"; pctLabel.textContent = "-20%"; computeAndRenderRiskOutputs(); } }),
+            el("button", {
+              className: "btn sm", type: "button", textContent: invPrice > 0 ? `連動今日失效線 (${invShockPct}%)` : "連動今日失效線",
+              onClick: () => { stressMarketPct = invShockPct; rangeMarket.value = String(Math.max(-40, Math.min(30, Math.round(invShockPct)))); pctLabel.textContent = (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%"; computeAndRenderRiskOutputs(); }
+            })
           ])
+        ]),
+        el("div", { className: "grid-2", style: "margin-bottom:8px;" }, [
+          el("div", { className: "field" }, [el("label", null, ["模擬大盤漲跌幅：", pctLabel]), rangeMarket]),
+          el("div", { className: "field" }, [
+            el("label", null, ["模擬額外還款：", repayLabel]),
+            el("input", { type: "range", min: "0", max: "100", step: "5", value: String(stressExtraRepay), "aria-label": "模擬額外還款", onInput: (e) => { stressExtraRepay = Number(e.target.value); repayLabel.textContent = stressExtraRepay + " 萬元"; computeAndRenderRiskOutputs(); } })
+          ])
+        ]),
+        el("label", { className: "check-item", style: "margin:0;" }, [
+          el("input", { type: "checkbox", checked: stressBeta2x ? "" : null, onChange: (e) => { stressBeta2x = e.target.checked; computeAndRenderRiskOutputs(); } }),
+          el("span", { textContent: "正二部位以大盤漲跌幅 2 倍單向估算（原型部位以 1 倍估算）" })
+        ]),
+        stressOutBox
+      ])
+    );
+
+    root.appendChild(
+      el("div", { className: "risk-step-card" }, [
+        el("h2", { style: "margin:0 0 10px;", textContent: "Step 3 · 風險輸出與紀律減碼紅線" }),
+        step3Box
+      ])
+    );
+
+    computeAndRenderRiskOutputs();
+
+    root.appendChild(
+      el("div", { className: "card" }, [
+        el("h3", { textContent: "進階：連接個人 Google 試算表" }),
+        el("div", { style: "display:flex; gap:8px; flex-wrap:wrap; align-items:center;" }, [
+          el("div", { className: "field", style: "flex:1; min-width:220px;" }, [sheetUrlInput]),
+          el("button", { className: "btn ghost sm", type: "button", textContent: "儲存並同步試算表", onClick: () => { const id = setSavedSpreadsheetId(sheetUrlInput.value); if (!id) { showToast("無法識別試算表網址或 ID"); return; } syncFromGoogleSheets({ interactive: true, spreadsheetId: id }); } })
         ])
       ])
     );
 
-    // 借款明細與每月現金流 ＋ 阿嬤獨立區
-    root.appendChild(
-      el("div", { className: "grid-2" }, [
+    if (financeData && financeData.summary) {
+      const fin = financeData, sum = fin.summary, col = fin.collateralAndMargin;
+      root.appendChild(
         el("div", { className: "card" }, [
-          el("h3", { textContent: "月現金流與借款明細" }),
-          el("p", { className: "muted-text num", style: "margin-bottom:10px;", textContent: `本月薪資 ${fmtNTD(cf.monthlySalary)} ｜ 固定支出 ${fmtNTD(cf.monthlyExpenseTotal)} ｜ 月結餘 ${fmtNTD(cf.monthlySurplus)}` }),
-          el("div", { className: "table-wrap" }, [
-            el("table", null, [
-              el("thead", null, [el("tr", null, ["借款日期", "類型", "未還本金", "年利息"].map((x) => el("th", { textContent: x })))]),
-              el("tbody", null, [
-                ...fin.loans.pledge.map((l) => el("tr", null, [el("td", { className: "num", textContent: l.date }), el("td", { textContent: l.type }), el("td", { className: "num", textContent: fmtNTD(l.principal) }), el("td", { className: "num", textContent: fmtNTD(l.annualInterest) })])),
-                ...fin.loans.policy.map((l) => el("tr", null, [el("td", { className: "num", textContent: l.date }), el("td", { textContent: l.type }), el("td", { className: "num", textContent: fmtNTD(l.principal) }), el("td", { className: "num", textContent: fmtNTD(l.annualInterest) })]))
+          el("div", { className: "stage-head" }, [
+            el("h2", { textContent: "已同步持倉明細（來自試算表／JSON）" }),
+            el("span", { className: "tag tone-blue num", textContent: `淨資產 ${fmtNTD(sum.netWorth)} · 維持率 ${col.maintenanceRatioPct.toFixed(2)}%` })
+          ]),
+          el("div", { className: "table-scroll-shell" }, [
+            el("div", { className: "table-scroll-hint", textContent: "← 左右滑動查看完整欄位 →" }),
+            el("div", { className: "table-wrap" }, [
+              el("table", null, [
+                el("thead", null, [el("tr", null, ["代號", "股數", "均價", "現價", "現值", "未實現損益"].map((x) => el("th", { textContent: x })))]),
+                el("tbody", null, fin.holdings.map((h) => el("tr", null, [
+                  el("td", { className: "num", style: "font-weight:700;", textContent: h.code }),
+                  el("td", { className: "num", textContent: h.shares.toLocaleString("zh-TW") }),
+                  el("td", { className: "num", textContent: h.avgCost.toFixed(2) }),
+                  el("td", { className: "num", textContent: h.price.toFixed(2) }),
+                  el("td", { className: "num", textContent: fmtNTD(h.marketValue) }),
+                  el("td", { className: "num " + (h.pnl >= 0 ? "text-bull" : "text-bear"), textContent: fmtNTD(h.pnl) })
+                ])))
               ])
             ])
           ])
-        ]),
-        el("div", { className: "card" }, [
-          el("div", { className: "signal-head" }, [
-            el("h3", { style: "margin:0;", textContent: "家人被動收入帳戶（共同擔保品）" }),
-            el("span", { className: "tag tone-amber", textContent: "不計入個人淨資產" })
-          ]),
-          el("p", { className: "muted-text num", style: "margin-bottom:10px;", textContent: `總資金 ${fmtNTD(fin.grandmaPassive.totalPrincipal)} ｜ 預計年配息 ${fmtNTD(fin.grandmaPassive.estimatedAnnualDividend)} ｜ 剩餘現金 ${fmtNTD(fin.grandmaPassive.cashRemaining)}` }),
-          el("div", { className: "table-wrap" }, [
-            el("table", null, [
-              el("thead", null, [el("tr", null, ["代號", "股數", "成本均價", "現價", "擔保現值"].map((x) => el("th", { textContent: x })))]),
-              el("tbody", null,
-                (fin.grandmaPassive.holdings || []).map((g) =>
-                  el("tr", null, [
-                    el("td", { className: "num", style: "font-weight:700;", textContent: g.code }),
-                    el("td", { className: "num", textContent: g.shares.toLocaleString("zh-TW") }),
-                    el("td", { className: "num", textContent: g.avgCost.toFixed(2) }),
-                    el("td", { className: "num", textContent: g.price.toFixed(2) }),
-                    el("td", { className: "num", textContent: fmtNTD(g.marketValue) })
-                  ])
-                )
-              )
-            ])
-          ])
-        ])
-      ])
-    );
-  }
-
-  /* 頁籤 3：四維度報告 */
-  function renderReport() {
-    const root = document.getElementById("panel-report");
-    root.innerHTML = "";
-    const rep = data.baselineReport;
-
-    root.appendChild(
-      el("div", { className: "hero-head" }, [
-        el("h1", { textContent: rep.dateLabel + " 四維度實戰基準報告" }),
-        el("p", { textContent: rep.headline })
-      ])
-    );
-
-    root.appendChild(
-      el("div", { className: "grid-4" },
-        rep.signals.map((s) =>
-          el("div", { className: "signal-card hover-lift" }, [
-            el("div", { className: "signal-head" }, [
-              el("strong", { style: "font-size:13.5px;", textContent: s.dimension }),
-              el("span", { className: "tag tone-" + s.tone, textContent: s.status })
-            ]),
-            el("p", { className: "muted-text", textContent: s.summary })
-          ])
-        )
-      )
-    );
-
-    rep.tables.forEach((tbl) => {
-      root.appendChild(
-        el("div", { className: "card" }, [
-          el("h2", { textContent: tbl.title }),
-          el("div", { className: "table-wrap" }, [
-            el("table", null, [
-              el("thead", null, [
-                el("tr", null, ["指標／標的", "最新數值", "資料日期", "來源", "判讀重點"].map((h) => el("th", { textContent: h })))
-              ]),
-              el("tbody", null,
-                tbl.rows.map((r) =>
-                  el("tr", null, r.map((cell, idx) => el("td", { className: idx === 1 ? "num" : "", textContent: cell })))
-                )
-              )
-            ])
-          ])
         ])
       );
+    }
+  }
+
+  /* 頁籤 3：交易復盤（智慧交易日 ＋ 空值阻擋 ＋ 戰情快照） */
+  function renderChecklist() {
+    const root = document.getElementById("panel-checklist");
+    if (!root) return;
+    root.innerHTML = "";
+    const tpl = data.checklists[checklistMode];
+    const smartDateStr = getSmartTradeDate(new Date());
+    const todayTpeStr = getTaipeiTodayIso(new Date());
+    const brief = window.TW_DAILY_BRIEF || null;
+    const taiexClose = brief?.twii?.price ? `${Number(brief.twii.price).toLocaleString("zh-TW")} (${brief.twii.changePct >= 0 ? "+" : ""}${brief.twii.changePct}%)` : "";
+
+    const importPlaybookInput = el("input", {
+      type: "file", accept: "application/json", hidden: "",
+      onChange: (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const parsed = JSON.parse(String(r.result));
+            playbookState = mergePlaybookStates(playbookState, parsed);
+            savePlaybook("已安全合併還原學習進度與復盤備份");
+            renderAll();
+          } catch (err) {
+            showToast("備份檔 JSON 格式錯誤");
+          }
+        };
+        r.readAsText(f);
+      }
     });
 
     root.appendChild(
-      el("div", { className: "card" }, [
-        el("h2", { textContent: "未來 1 至 4 週走勢三劇本推演" }),
-        el("div", { className: "grid-3", style: "margin-bottom:0;" },
-          rep.scenarios.map((sc) =>
-            el("div", { className: "scenario-card" }, [
-              el("div", { className: "signal-head" }, [
-                el("strong", { textContent: sc.name }),
-                el("span", { className: "tag tone-" + sc.tone, textContent: "劇本 " + sc.id })
-              ]),
-              el("p", { className: "muted-text", style: "margin-bottom:8px;", textContent: "觸發條件：" + sc.trigger }),
-              el("p", { className: "muted-text", style: "margin-bottom:8px;", textContent: "核心倉位：" + sc.coreAction }),
-              el("p", { className: "muted-text", style: "margin-bottom:8px;", textContent: "衛星部位：" + sc.satelliteAction }),
-              el("p", { className: "muted-text", textContent: "失效界線：" + sc.invalidation })
-            ])
-          )
-        )
+      el("div", { className: "hero-head" }, [
+        el("div", { className: "signal-head", style: "flex-wrap:wrap;" }, [
+          el("div", null, [
+            el("h1", { textContent: "實戰檢核與交易復盤日誌" }),
+            el("p", { textContent: "依台北時間智慧帶入最近收盤交易日，存檔自動掛鉤當日戰情快照。" })
+          ]),
+          el("div", { className: "lesson-actions" }, [
+            el("button", {
+              className: "btn ghost sm", type: "button", textContent: "匯出備份 JSON",
+              onClick: () => {
+                const blob = new Blob([JSON.stringify(playbookState, null, 2)], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "tw-stock-playbook-backup-" + todayTpeStr + ".json";
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast("已下載 JSON 備份");
+              }
+            }),
+            el("label", { className: "btn ghost sm" }, ["匯入備份", importPlaybookInput])
+          ])
+        ])
       ])
     );
-  }
 
+    root.appendChild(
+      el("div", { className: "lesson-actions", style: "margin-bottom:14px;" }, [
+        el("button", { className: "btn " + (checklistMode === "weeklyCore" ? "" : "ghost"), type: "button", textContent: "每週核心倉位復盤", onClick: () => { checklistMode = "weeklyCore"; renderChecklist(); } }),
+        el("button", { className: "btn " + (checklistMode === "dailySatellite" ? "" : "ghost"), type: "button", textContent: "每日衛星盤後檢核", onClick: () => { checklistMode = "dailySatellite"; renderChecklist(); } })
+      ])
+    );
+
+    const dateIn = el("input", { type: "date", id: "review-date-input", value: smartDateStr });
+    const closeIn = el("input", { type: "text", id: "review-close-input", value: taiexClose, placeholder: "例：38,267.23 (+3.80%)" });
+    const scenSel = el("select", { id: "review-scenario-select" }, [
+      el("option", { value: "區間震盪觀察", textContent: "區間震盪觀察" }),
+      el("option", { value: "偏多順勢推進", textContent: "偏多順勢推進" }),
+      el("option", { value: "跌破防線減碼", textContent: "跌破防線減碼" })
+    ]);
+    const planIn = el("input", { type: "text", id: "review-plan-input", placeholder: "例：跌破今日結構失效防守線即減碼／止損，盈虧比 >= 2:1" });
+    const noteIn = el("textarea", { rows: "3", id: "review-note-input", placeholder: "必填（至少 5 字）或於上方至少勾選一項紀律檢核項目..." });
+    const checks = tpl.items.map((txt) => ({ txt, cb: el("input", { type: "checkbox" }) }));
+    const trapNames = ["逆大週期", "追假突破", "未守失效線", "倉位過重"];
+    const trapCbs = trapNames.map((t) => ({ name: t, cb: el("input", { type: "checkbox" }) }));
+    const errBox = el("div", { className: "inline-error", id: "review-error-box", hidden: "" });
+
+    root.appendChild(
+      el("div", { className: "card" }, [
+        el("h2", { textContent: tpl.title }),
+        el("p", { className: "muted-text", style: "margin-bottom:12px;", textContent: tpl.subtitle }),
+        el("div", { className: "grid-3", style: "margin-bottom:12px;" }, [
+          el("div", { className: "field" }, [
+            el("label", { for: "review-date-input", textContent: "復盤交易日（智慧預設）" }),
+            dateIn,
+            el("div", { className: "lesson-actions", style: "margin-top:6px;" }, [
+              el("button", { className: "btn ghost sm", type: "button", textContent: "今日", onClick: () => { dateIn.value = todayTpeStr; } }),
+              el("button", { className: "btn ghost sm", type: "button", textContent: "最近收盤日", onClick: () => { dateIn.value = smartDateStr; } })
+            ])
+          ]),
+          el("div", { className: "field" }, [el("label", { for: "review-close-input", textContent: "加權指數收盤" }), closeIn]),
+          el("div", { className: "field" }, [el("label", { for: "review-scenario-select", textContent: "執行劇本" }), scenSel])
+        ]),
+        el("div", { className: "field", style: "margin-bottom:12px;" }, [
+          el("label", { for: "review-plan-input", textContent: checklistMode === "weeklyCore" ? "核心減碼防線與槓桿界線" : "衛星進場條件、止損點與盈虧比" }),
+          planIn
+        ]),
+        el("div", { className: "check-items" }, checks.map((c) => el("label", { className: "check-item" }, [c.cb, el("span", { textContent: c.txt })]))),
+        el("div", { className: "field", style: "margin-bottom:8px;" }, [el("label", { textContent: "紀律踩坑標籤（選填）" })]),
+        el("div", { className: "trap-pills" }, trapCbs.map((t) => el("label", { className: "trap-pill-label" }, [t.cb, el("span", { textContent: t.name })]))),
+        el("div", { className: "field", style: "margin-bottom:12px;" }, [el("label", { for: "review-note-input", textContent: "復盤結論與紀律自評（至少 5 字或勾選檢核項目）" }), noteIn]),
+        errBox,
+        el("button", {
+          className: "btn",
+          id: "btn-save-review",
+          type: "button",
+          style: "margin-top:8px;",
+          textContent: "儲存本次復盤紀錄",
+          onClick: () => {
+            const noteVal = noteIn.value.trim();
+            const checkedCount = checks.filter((c) => c.cb.checked).length;
+            if (noteVal.length < 5 && checkedCount === 0) {
+              errBox.hidden = false;
+              errBox.textContent = "請輸入至少 5 字復盤結論，或至少勾選一項紀律檢核項目再儲存。";
+              noteIn.focus();
+              return;
+            }
+            errBox.hidden = true;
+            const dims = brief?.fourDimensions || {};
+            const dimSnap = ["macro", "valuation", "chips", "technical"].map((k) => dims[k]?.label || "").filter(Boolean).join(" / ");
+            playbookState.reviewLogs.unshift({
+              id: Date.now(),
+              mode: checklistMode === "weeklyCore" ? "每週核心復盤" : "每日衛星盤後",
+              date: dateIn.value || smartDateStr,
+              indexClose: closeIn.value.trim() || taiexClose || "未填寫",
+              scenario: scenSel.value,
+              plan: planIn.value.trim(),
+              checkedCount,
+              totalCount: checks.length,
+              traps: trapCbs.filter((t) => t.cb.checked).map((t) => t.name),
+              note: noteVal,
+              snapshot: {
+                marketAsOfDate: brief?.meta?.marketAsOfDate || "",
+                closePrice: brief?.twii?.price || null,
+                fourDimSummary: dimSnap
+              }
+            });
+            savePlaybook("已儲存復盤紀錄（含戰情快照）");
+            renderChecklist();
+          }
+        })
+      ])
+    );
+
+    const histCard = el("div", { className: "card" }, [
+      el("h2", { textContent: "歷史復盤紀錄（" + playbookState.reviewLogs.length + " 筆）" })
+    ]);
+    if (!playbookState.reviewLogs.length) {
+      histCard.appendChild(el("p", { className: "muted-text", textContent: "尚無紀錄，完成上方檢核後儲存即可累積跨裝置復盤日誌。" }));
+    } else {
+      playbookState.reviewLogs.forEach((log) => {
+        histCard.appendChild(
+          el("div", { className: "log-entry" }, [
+            el("div", { className: "signal-head" }, [
+              el("strong", { className: "num", textContent: `[${log.mode}] ${log.date} ｜ 指數：${log.indexClose}` }),
+              el("div", { className: "lesson-actions" }, [
+                el("span", { className: "tag tone-blue num", textContent: `完成 ${log.checkedCount}/${log.totalCount}` }),
+                el("button", { className: "btn danger sm", type: "button", textContent: "刪除", onClick: () => { playbookState.reviewLogs = playbookState.reviewLogs.filter((x) => x.id !== log.id); savePlaybook("已刪除紀錄"); renderChecklist(); } })
+              ])
+            ]),
+            el("p", { className: "muted-text", textContent: "劇本：" + log.scenario + (log.plan ? " ｜ 防線：" + log.plan : "") }),
+            log.traps?.length ? el("p", { className: "text-bull", style: "margin:4px 0 0; font-size:13px;", textContent: "踩坑標籤：" + log.traps.join("、") }) : null,
+            log.snapshot?.marketAsOfDate ? el("p", { className: "muted-text num", style: "margin:4px 0 0; font-size:13px;", textContent: `快照：基準日 ${log.snapshot.marketAsOfDate} · ${log.snapshot.fourDimSummary}` }) : null,
+            log.note ? el("p", { style: "margin:6px 0 0;", textContent: log.note }) : null
+          ])
+        );
+      });
+    }
+    root.appendChild(histCard);
+  }
   const LESSON_DIAGRAMS = {
   "merrill_clock": "<svg viewBox=\"0 0 560 220\" role=\"img\" aria-label=\"美林投資時鐘四象限：復甦買股、過熱原物料、停滯抱現金、衰退買長債\"><rect x=\"10\" y=\"10\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--good)\" stroke-width=\"1.5\"/><text x=\"26\" y=\"40\" fill=\"var(--good)\" font-size=\"15\" font-weight=\"700\">1. 復甦期（成長↑ 通膨↓）</text><text x=\"26\" y=\"66\" fill=\"var(--fg)\" font-size=\"13\">首選：0050 ／ 正二順風布局</text><text x=\"26\" y=\"86\" fill=\"var(--fg2)\" font-size=\"12\">企業獲利修復，估值擴張空間大</text><rect x=\"290\" y=\"10\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"306\" y=\"40\" fill=\"var(--accent)\" font-size=\"15\" font-weight=\"700\">2. 過熱期（成長↑ 通膨↑）★ 目前</text><text x=\"306\" y=\"66\" fill=\"var(--fg)\" font-size=\"13\">首選：原物料 ／ 股市波動放大</text><text x=\"306\" y=\"86\" fill=\"var(--fg2)\" font-size=\"12\">過熱後段禁追正二，嚴守週線</text><rect x=\"290\" y=\"118\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--bad)\" stroke-width=\"1.5\"/><text x=\"306\" y=\"148\" fill=\"var(--bad)\" font-size=\"15\" font-weight=\"700\">3. 停滯通膨（成長↓ 通膨↑）</text><text x=\"306\" y=\"174\" fill=\"var(--fg)\" font-size=\"13\">首選：現金為王、大幅降槓桿</text><text x=\"306\" y=\"194\" fill=\"var(--fg2)\" font-size=\"12\">股債雙殺風險高，保留防守銀彈</text><rect x=\"10\" y=\"118\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--line)\" stroke-width=\"1.5\"/><text x=\"26\" y=\"148\" fill=\"var(--fg)\" font-size=\"15\" font-weight=\"700\">4. 衰退期（成長↓ 通膨↓）</text><text x=\"26\" y=\"174\" fill=\"var(--fg)\" font-size=\"13\">首選：長天期公債、等股市落底</text><text x=\"26\" y=\"194\" fill=\"var(--fg2)\" font-size=\"12\">降息循環啟動，維持率清洗後接回</text></svg>",
-  "candlestick_sr": "<svg viewBox=\"0 0 560 210\" role=\"img\" aria-label=\"K線結構與支撐壓力區間圖解：箱體上緣壓力 42291 至 42655、下緣支撐 40884 至 41118\"><rect x=\"20\" y=\"22\" width=\"520\" height=\"34\" rx=\"6\" fill=\"rgba(217,83,79,0.14)\" stroke=\"var(--bad)\" stroke-dasharray=\"4 3\"/><text x=\"34\" y=\"44\" fill=\"var(--bad)\" font-size=\"13\" font-weight=\"700\">壓力帶 42,291 至 42,655（高檔長黑／長上影賣壓區）</text><rect x=\"20\" y=\"88\" width=\"520\" height=\"34\" rx=\"6\" fill=\"none\" stroke=\"var(--line)\" stroke-dasharray=\"3 3\"/><text x=\"34\" y=\"110\" fill=\"var(--fg2)\" font-size=\"13\">半空中（41,800 附近）：離支撐遠、離壓力近，盈虧比差 → 觀望</text><rect x=\"20\" y=\"152\" width=\"520\" height=\"38\" rx=\"6\" fill=\"rgba(60,179,113,0.14)\" stroke=\"var(--good)\" stroke-dasharray=\"4 3\"/><text x=\"34\" y=\"176\" fill=\"var(--good)\" font-size=\"13\" font-weight=\"700\">支撐帶 40,884 至 41,118（止跌收腳切入，跌破止損）</text></svg>",
+    "candlestick_sr": "<svg viewBox=\"0 0 560 210\" role=\"img\" aria-label=\"K線結構與支撐壓力區間圖解：上緣壓力帶、中軸觀望區、下緣支撐帶\"><rect x=\"20\" y=\"22\" width=\"520\" height=\"34\" rx=\"6\" fill=\"rgba(217,83,79,0.14)\" stroke=\"var(--bad)\" stroke-dasharray=\"4 3\"/><text x=\"34\" y=\"44\" fill=\"var(--bad)\" font-size=\"13\" font-weight=\"700\">上緣壓力帶（前波高點與高檔長黑／長上影賣壓區）</text><rect x=\"20\" y=\"88\" width=\"520\" height=\"34\" rx=\"6\" fill=\"none\" stroke=\"var(--line)\" stroke-dasharray=\"3 3\"/><text x=\"34\" y=\"110\" fill=\"var(--fg2)\" font-size=\"13\">箱體中軸（半空中，離支撐遠、離壓力近，盈虧比差 → 觀望）</text><rect x=\"20\" y=\"152\" width=\"520\" height=\"38\" rx=\"6\" fill=\"rgba(60,179,113,0.14)\" stroke=\"var(--good)\" stroke-dasharray=\"4 3\"/><text x=\"34\" y=\"176\" fill=\"var(--good)\" font-size=\"13\" font-weight=\"700\">下緣支撐帶（止跌收腳切入，帶量跌破則結構失效止損）</text></svg>",
   "macd_zero": "<svg viewBox=\"0 0 560 210\" role=\"img\" aria-label=\"MACD 零軸多空與背離圖解：零軸以上多頭慣性，零軸以下金叉先視為反彈\"><rect x=\"20\" y=\"16\" width=\"520\" height=\"72\" rx=\"8\" fill=\"rgba(60,179,113,0.10)\"/><text x=\"36\" y=\"42\" fill=\"var(--good)\" font-size=\"14\" font-weight=\"700\">DIF &gt; 0（零軸上多頭區）：回檔金叉優先做多；創高 DIF 創低＝頂背離</text><text x=\"36\" y=\"68\" fill=\"var(--fg2)\" font-size=\"13\">核心可順風持有，頂背離時分批降正二槓桿</text><line x1=\"20\" y1=\"104\" x2=\"540\" y2=\"104\" stroke=\"var(--accent)\" stroke-width=\"2.5\"/><text x=\"415\" y=\"98\" fill=\"var(--accent)\" font-size=\"12\" font-weight=\"700\">零軸 DIF = 0 分水嶺</text><rect x=\"20\" y=\"120\" width=\"520\" height=\"74\" rx=\"8\" fill=\"rgba(217,83,79,0.10)\"/><text x=\"36\" y=\"146\" fill=\"var(--bad)\" font-size=\"14\" font-weight=\"700\">DIF &lt; 0（零軸下空頭區）：金叉先視為反彈（現況 DIF -1395）</text><text x=\"36\" y=\"172\" fill=\"var(--fg2)\" font-size=\"13\">核心不因零軸下金叉追正二；衛星須配合關鍵線短打</text></svg>",
   "rsi_zones": "<svg viewBox=\"0 0 560 200\" role=\"img\" aria-label=\"RSI 牛熊區間圖解：多頭看 40 至 80、空頭看 20 至 60、50 為中軸分水嶺\"><text x=\"20\" y=\"34\" fill=\"var(--good)\" font-size=\"14\" font-weight=\"700\">多頭慣性區間（40 至 80）</text><rect x=\"20\" y=\"46\" width=\"520\" height=\"32\" rx=\"6\" fill=\"var(--sunk)\" stroke=\"var(--line)\"/><rect x=\"200\" y=\"46\" width=\"240\" height=\"32\" rx=\"6\" fill=\"rgba(60,179,113,0.35)\" stroke=\"var(--good)\"/><text x=\"212\" y=\"67\" fill=\"var(--fg)\" font-size=\"13\" font-weight=\"700\">40 支撐 ─── 50 ─── 80 鈍化</text><line x1=\"270\" y1=\"38\" x2=\"270\" y2=\"176\" stroke=\"var(--accent)\" stroke-width=\"2\" stroke-dasharray=\"4 3\"/><text x=\"278\" y=\"106\" fill=\"var(--accent)\" font-size=\"13\" font-weight=\"700\">50 中軸（目前 49.60 測試中）</text><text x=\"20\" y=\"132\" fill=\"var(--bad)\" font-size=\"14\" font-weight=\"700\">空頭慣性區間（20 至 60）</text><rect x=\"20\" y=\"144\" width=\"520\" height=\"32\" rx=\"6\" fill=\"var(--sunk)\" stroke=\"var(--line)\"/><rect x=\"100\" y=\"144\" width=\"220\" height=\"32\" rx=\"6\" fill=\"rgba(217,83,79,0.30)\" stroke=\"var(--bad)\"/><text x=\"112\" y=\"165\" fill=\"var(--fg)\" font-size=\"13\" font-weight=\"700\">20 超賣 ─── 50 ─── 60 壓力</text></svg>",
   "fibonacci_levels": "<svg viewBox=\"0 0 560 220\" role=\"img\" aria-label=\"斐波那契黃金分割圖解：回檔看 0.382、0.500、0.618，滿足看 1.272 與 1.618\"><line x1=\"30\" y1=\"30\" x2=\"530\" y2=\"30\" stroke=\"var(--accent)\" stroke-width=\"1.5\" stroke-dasharray=\"5 3\"/><text x=\"36\" y=\"24\" fill=\"var(--accent)\" font-size=\"13\" font-weight=\"700\">1.618 / 1.272 波段擴展滿足（短線看早報 R2: 41,998）</text><line x1=\"30\" y1=\"74\" x2=\"530\" y2=\"74\" stroke=\"var(--fg2)\" stroke-width=\"1.5\"/><text x=\"36\" y=\"68\" fill=\"var(--fg)\" font-size=\"13\">0.000 前波高點（突破後轉支撐）</text><line x1=\"30\" y1=\"114\" x2=\"530\" y2=\"114\" stroke=\"var(--good)\" stroke-width=\"1.5\"/><text x=\"36\" y=\"108\" fill=\"var(--good)\" font-size=\"13\" font-weight=\"700\">0.382 強勢回檔支撐</text><line x1=\"30\" y1=\"150\" x2=\"530\" y2=\"150\" stroke=\"var(--good)\" stroke-width=\"1.5\"/><text x=\"36\" y=\"144\" fill=\"var(--good)\" font-size=\"13\" font-weight=\"700\">0.500 多空折衷中值</text><line x1=\"30\" y1=\"188\" x2=\"530\" y2=\"188\" stroke=\"var(--bad)\" stroke-width=\"2\"/><text x=\"36\" y=\"182\" fill=\"var(--bad)\" font-size=\"13\" font-weight=\"700\">0.618 最後防線（帶量跌破＝結構失敗）</text></svg>",
@@ -1542,176 +1535,18 @@
       root.appendChild(el("div", { className: "chapter-block" }, [header, listEl]));
     });
   }
-  /* 頁籤 5：復盤日誌與備份 */
-  function renderChecklist() {
-    const root = document.getElementById("panel-checklist");
-    root.innerHTML = "";
-    const tpl = data.checklists[checklistMode];
-    const todayStr = new Date().toISOString().slice(0, 10);
-
-    const importPlaybookInput = el("input", {
-      type: "file",
-      accept: "application/json",
-      hidden: "",
-      onChange: (e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        const r = new FileReader();
-        r.onload = () => {
-          try {
-            const parsed = JSON.parse(String(r.result));
-            playbookState = Object.assign(defaultPlaybookState(), parsed);
-            savePlaybook("已還原學習進度與復盤備份");
-            renderAll();
-          } catch (err) {
-            showToast("備份檔 JSON 格式錯誤");
-          }
-        };
-        r.readAsText(f);
-      }
-    });
-
-    root.appendChild(
-      el("div", { className: "hero-head" }, [
-        el("div", { className: "signal-head" }, [
-          el("div", null, [
-            el("h1", { textContent: "實戰檢核與交易復盤日誌" }),
-            el("p", { textContent: "嚴格分流核心週線復盤與衛星盤後短線檢核，未完成止損與 1:2 盈虧比檢核不開倉。" })
-          ]),
-          el("div", { className: "lesson-actions" }, [
-            el("button", {
-              className: "btn ghost sm",
-              type: "button",
-              textContent: "匯出學習與復盤 JSON",
-              onClick: () => {
-                const blob = new Blob([JSON.stringify(playbookState, null, 2)], { type: "application/json" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "tw-stock-playbook-backup-" + todayStr + ".json";
-                a.click();
-                URL.revokeObjectURL(url);
-                showToast("已下載 JSON 備份");
-              }
-            }),
-            el("label", { className: "btn ghost sm" }, ["匯入備份", importPlaybookInput])
-          ])
-        ])
-      ])
-    );
-
-    root.appendChild(
-      el("div", { className: "lesson-actions", style: "margin-bottom:14px;" }, [
-        el("button", {
-          className: "btn " + (checklistMode === "weeklyCore" ? "" : "ghost"),
-          type: "button",
-          textContent: "每週核心倉位復盤",
-          onClick: () => { checklistMode = "weeklyCore"; renderChecklist(); }
-        }),
-        el("button", {
-          className: "btn " + (checklistMode === "dailySatellite" ? "" : "ghost"),
-          type: "button",
-          textContent: "每日衛星盤後檢核",
-          onClick: () => { checklistMode = "dailySatellite"; renderChecklist(); }
-        })
-      ])
-    );
-
-    const dateIn = el("input", { type: "date", value: todayStr });
-    const closeIn = el("input", { type: "text", placeholder: "例：41,252.01 (-0.69%)" });
-    const scenSel = el("select", null, [
-      el("option", { value: "劇本 B：高檔區間震盪", textContent: "劇本 B：高檔區間震盪" }),
-      el("option", { value: "劇本 A：強勢化解賣壓", textContent: "劇本 A：強勢化解賣壓" }),
-      el("option", { value: "劇本 C：估值修正偏空防禦", textContent: "劇本 C：估值修正偏空防禦" })
-    ]);
-    const planIn = el("input", { type: "text", placeholder: "例：跌破 40,884 減碼／止損，盈虧比 >= 2:1" });
-    const noteIn = el("textarea", { rows: "3", placeholder: "寫下本週或今日最關鍵的一句話檢討與下期觀察變數..." });
-    const checks = tpl.items.map((txt) => ({ txt, cb: el("input", { type: "checkbox" }) }));
-
-    root.appendChild(
-      el("div", { className: "card" }, [
-        el("h2", { textContent: tpl.title }),
-        el("p", { className: "muted-text", style: "margin-bottom:12px;", textContent: tpl.subtitle }),
-        el("div", { className: "grid-3", style: "margin-bottom:12px;" }, [
-          el("div", { className: "field" }, [el("label", { textContent: "復盤日期" }), dateIn]),
-          el("div", { className: "field" }, [el("label", { textContent: "加權指數收盤" }), closeIn]),
-          el("div", { className: "field" }, [el("label", { textContent: "適用劇本" }), scenSel])
-        ]),
-        el("div", { className: "field", style: "margin-bottom:12px;" }, [
-          el("label", { textContent: checklistMode === "weeklyCore" ? "核心減碼防線與槓桿界線" : "衛星進場條件、止損點與盈虧比" }),
-          planIn
-        ]),
-        el("div", { className: "check-items" }, checks.map((c) => el("label", { className: "check-item" }, [c.cb, el("span", { textContent: c.txt })]))),
-        el("div", { className: "field", style: "margin-bottom:12px;" }, [el("label", { textContent: "復盤結論與紀律自評" }), noteIn]),
-        el("button", {
-          className: "btn",
-          type: "button",
-          textContent: "儲存本次復盤紀錄",
-          onClick: () => {
-            playbookState.reviewLogs.unshift({
-              id: Date.now(),
-              mode: checklistMode === "weeklyCore" ? "每週核心復盤" : "每日衛星盤後",
-              date: dateIn.value || todayStr,
-              indexClose: closeIn.value.trim() || "未填寫點位",
-              scenario: scenSel.value,
-              plan: planIn.value.trim(),
-              checkedCount: checks.filter((c) => c.cb.checked).length,
-              totalCount: checks.length,
-              note: noteIn.value.trim()
-            });
-            savePlaybook("已儲存復盤紀錄");
-            renderChecklist();
-          }
-        })
-      ])
-    );
-
-    const histCard = el("div", { className: "card" }, [
-      el("h2", { textContent: "歷史復盤紀錄（" + playbookState.reviewLogs.length + " 筆）" })
-    ]);
-    if (!playbookState.reviewLogs.length) {
-      histCard.appendChild(el("p", { className: "muted-text", textContent: "尚無紀錄，完成上方檢核後儲存即可累積跨裝置復盤日誌。" }));
-    } else {
-      playbookState.reviewLogs.forEach((log) => {
-        histCard.appendChild(
-          el("div", { className: "log-entry" }, [
-            el("div", { className: "signal-head" }, [
-              el("strong", { className: "num", textContent: `[${log.mode}] ${log.date} ｜ 指數：${log.indexClose}` }),
-              el("div", { className: "lesson-actions" }, [
-                el("span", { className: "tag tone-blue num", textContent: `完成 ${log.checkedCount}/${log.totalCount}` }),
-                el("button", {
-                  className: "btn danger sm",
-                  type: "button",
-                  textContent: "刪除",
-                  onClick: () => {
-                    playbookState.reviewLogs = playbookState.reviewLogs.filter((x) => x.id !== log.id);
-                    savePlaybook("已刪除紀錄");
-                    renderChecklist();
-                  }
-                })
-              ])
-            ]),
-            el("p", { className: "muted-text", textContent: "劇本：" + log.scenario + (log.plan ? " ｜ 防線與計畫：" + log.plan : "") }),
-            log.note ? el("p", { style: "margin:6px 0 0;", textContent: log.note }) : null
-          ])
-        );
-      });
-    }
-    root.appendChild(histCard);
-  }
 
   function renderAll() {
     updateHud();
     renderAuthArea();
     renderOverview();
     renderAssets();
-    renderReport();
     renderCurriculum();
     renderChecklist();
   }
 
   function setupEvents() {
-    document.querySelectorAll(".tab-btn").forEach((b) => {
+    document.querySelectorAll(".tab-btn, .mobile-tab-btn").forEach((b) => {
       b.addEventListener("click", () => switchTab(b.dataset.tab));
     });
     document.getElementById("brand-link").addEventListener("click", (e) => {
