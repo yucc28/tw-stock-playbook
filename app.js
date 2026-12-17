@@ -1172,9 +1172,12 @@
       : null;
 
     root.appendChild(
+      el("div", { className: "v2-top-pair" }, [playbookCard, radarCard])
+    );
+    root.appendChild(
       el("div", { className: "v2-dashboard-grid" }, [
-        el("div", { className: "v2-col" }, [playbookCard, metricsSection, dimsCard, summaryCard]),
-        el("div", { className: "v2-col" }, [radarCard, eventsCard, newsCard])
+        el("div", { className: "v2-col" }, [metricsSection, dimsCard, summaryCard]),
+        el("div", { className: "v2-col" }, [eventsCard, newsCard])
       ])
     );
   }

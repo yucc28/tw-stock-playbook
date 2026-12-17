@@ -1515,6 +1515,21 @@ main.main,
 }
 
 /* 戰情頁桌機雙欄網格與資料卡口徑 */
+.v2-top-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+  margin-bottom: 16px;
+}
+
+.v2-top-pair > .card {
+  margin-bottom: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .v2-dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -1829,8 +1844,10 @@ main.main,
 }
 
 @media (max-width: 1024px) {
+  .v2-top-pair,
   .v2-dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
   .playbook-trio {
     grid-template-columns: minmax(0, 1fr);
