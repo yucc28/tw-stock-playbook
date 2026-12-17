@@ -26,10 +26,16 @@ def _fmt_num(val, decimals: int = 0) -> str:
 
 
 def find_browser_bin() -> str | None:
-    for name in ("google-chrome", "chromium", "chromium-browser", "chrome"):
+    for name in ("google-chrome", "chromium", "chromium-browser", "chrome", "msedge"):
         path = shutil.which(name)
         if path:
             return path
+    for win_path in (
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    ):
+        if Path(win_path).exists():
+            return win_path
     return None
 
 
@@ -40,8 +46,10 @@ def build_a4_html(brief: dict) -> str:
     anchor_label = _esc(brief.get("anchorLabel", ""))
     key_line = _fmt_num(brief.get("keyLine"))
     key_note = _esc(brief.get("keyLineNote", ""))
-    up_target = _fmt_num(brief.get("firstTargetUp"))
-    down_target = _fmt_num(brief.get("firstTargetDown"))
+    pb = brief.get("playbook") or {}
+    up_target = _fmt_num((pb.get("firstTargetUp") or {}).get("price") or brief.get("firstTargetUp"))
+    inv = pb.get("invalidationLevel") or {}
+    down_target = _fmt_num(inv.get("price") or brief.get("firstTargetDown"))
 
     tx = brief.get("taifexNight") or {}
     if tx:
@@ -94,12 +102,12 @@ def build_a4_html(brief: dict) -> str:
     sat_rem = _esc(summary.get("satelliteReminder", ""))
 
     events_html = ""
-    for ev in (brief.get("upcomingEvents") or [])[:5]:
+    for ev in (brief.get("events") or brief.get("upcomingEvents") or [])[:5]:
         events_html += (
             "<li>"
             f'<span class="ev-date">{_esc(ev.get("date"))}</span> '
             f'<span class="ev-title">{_esc(ev.get("title"))}</span>'
-            f'<span class="ev-note"> — {_esc(ev.get("impact") or ev.get("note") or "")}</span>'
+            f'<span class="ev-note">：{_esc(ev.get("note") or "")}</span>'
             "</li>"
         )
     if not events_html:
@@ -337,14 +345,14 @@ def build_a4_html(brief: dict) -> str:
       <div class="label" style="margin-top:3px;margin-bottom:0;">{key_note}</div>
     </div>
     <div class="box">
-      <div class="label">往上第一關滿足點</div>
+      <div class="label">第一上檔目標</div>
       <div class="mid-num pos num">{up_target}</div>
       <div class="label" style="margin-top:4px;margin-bottom:0;">站穩關鍵線後優先觀察目標</div>
     </div>
     <div class="box">
-      <div class="label">往下第一關防線</div>
+      <div class="label">結構失效防守線</div>
       <div class="mid-num neg num">{down_target}</div>
-      <div class="label" style="margin-top:4px;margin-bottom:0;">跌破關鍵線後回測支撐區</div>
+      <div class="label" style="margin-top:4px;margin-bottom:0;">帶量跌破且站不回即執行防守減碼</div>
     </div>
   </section>
 

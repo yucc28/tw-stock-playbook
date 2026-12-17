@@ -3,6 +3,7 @@ import email.utils
 import json
 import os
 import re
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -12,9 +13,50 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MACRO_EVENTS_PATH = ROOT / "data" / "macro_events.json"
+FOUR_DIM_MANUAL_PATH = ROOT / "data" / "four_dimensions_manual.json"
 JSON_OUT = ROOT / "data" / "daily_brief.json"
 JS_OUT = ROOT / "daily-brief.js"
 TST = timezone(timedelta(hours=8))
+
+SCHEMA_VERSION = "2.0.0"
+
+FIELD_LABEL_MAP = {
+    "tradeDate": "早報日期",
+    "briefDate": "早報日期",
+    "marketAsOfDate": "市場資料基準日",
+    "anchorLabel": "基準標的",
+    "anchorClose": "基準收盤價",
+    "keyLine": "多空關鍵線",
+    "firstTargetUp": "第一上檔目標",
+    "firstTargetDown": "第一下檔防線",
+    "nearestSupport": "最近支撐",
+    "nearestResistance": "最近壓力",
+    "invalidationLevel": "結構失效防守線",
+    "taifexNight": "台指期夜盤",
+    "twii": "加權指數",
+    "usMarkets": "隔夜美股與匯率",
+    "upcomingEvents": "近期事件",
+    "newsHeadlines": "焦點新聞",
+}
+
+CAMEL_CASE_RE = re.compile(r"\b[a-z]+[A-Z][a-zA-Z0-9]*\b")
+SNAKE_CASE_RE = re.compile(r"\b[a-z]+_[a-z]+\b")
+DATE_ISO_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+WHITELIST_TOKENS = {
+    "0050",
+    "00631L",
+    "00685L",
+    "RSI",
+    "MACD",
+    "FOMC",
+    "ETF",
+    "PDF",
+    "AI",
+    "TWSE",
+    "TAIEX",
+    "TA-Calc",
+}
 
 RSS_QUERIES = [
     ("美股／費半", "美股 費半 OR 台積電 ADR"),
@@ -40,15 +82,18 @@ NEWS_KEYWORDS = [
 ]
 
 YAHOO_SYMBOLS = [
-    ("^SOX", "費城半導體"),
-    ("^IXIC", "那斯達克"),
-    ("^GSPC", "標普 500"),
-    ("TSM", "台積電 ADR"),
-    ("^TWII", "加權指數"),
-    ("TWD=X", "美元兌台幣"),
+    ("^SOX", "費城半導體", "SOX", "點"),
+    ("^IXIC", "那斯達克", "IXIC", "點"),
+    ("^GSPC", "標普 500", "GSPC", "點"),
+    ("TSM", "台積電 ADR", "TSM", "美元"),
+    ("TWD=X", "美元兌台幣", "USD/TWD", "元"),
 ]
 
-
+TW_ETF_SYMBOLS = [
+    ("0050.TW", "元大台灣 50", "0050", "元"),
+    ("00631L.TW", "元大台灣 50 正 2", "00631L", "元"),
+    ("00685L.TW", "群益臺灣加權正 2", "00685L", "元"),
+]
 def fetch_json(url: str, data: bytes | None = None, headers: dict | None = None, timeout: int = 12):
     req_headers = {"User-Agent": "Mozilla/5.0"}
     if headers:
@@ -165,7 +210,7 @@ def calc_rsi(closes: list[float], period: int = 14) -> float:
 
 def calc_macd(closes: list[float]) -> dict:
     if len(closes) < 30:
-        return {"dif": 0.0, "dea": 0.0, "hist": 0.0, "signal": "樣本不足"}
+        return {"dif": 0.0, "dea": 0.0, "hist": 0.0, "status": "樣本不足"}
     ema12 = calc_ema(closes, 12)
     ema26 = calc_ema(closes, 26)
     dif_series = [a - b for a, b in zip(ema12, ema26)]
@@ -192,15 +237,6 @@ def calc_macd(closes: list[float]) -> dict:
     }
 
 
-def dedup_levels(levels: list[int], min_gap: int = 35) -> list[int]:
-    sorted_vals = sorted(set(levels))
-    kept = []
-    for v in sorted_vals:
-        if not kept or abs(v - kept[-1]) >= min_gap:
-            kept.append(v)
-    return kept
-
-
 def strip_dashes(text: str) -> str:
     if not text:
         return ""
@@ -221,9 +257,7 @@ def _is_similar_title(title_a: str, title_b: str, threshold: float = 0.55) -> bo
     bg_b = _bigrams(title_b)
     if not bg_a or not bg_b:
         return False
-    inter = len(bg_a & bg_b)
-    union = len(bg_a | bg_b)
-    return (inter / union) >= threshold
+    return (len(bg_a & bg_b) / len(bg_a | bg_b)) >= threshold
 
 
 def fetch_rss_news(now_tst: datetime, max_items: int = 5) -> list[dict]:
@@ -249,7 +283,6 @@ def fetch_rss_news(now_tst: datetime, max_items: int = 5) -> list[dict]:
             source = (item.findtext("source") or "").strip()
             if not raw_title or not link or not pub_raw:
                 continue
-
             try:
                 dt = email.utils.parsedate_to_datetime(pub_raw)
                 if dt.tzinfo is None:
@@ -257,26 +290,20 @@ def fetch_rss_news(now_tst: datetime, max_items: int = 5) -> list[dict]:
                 dt_tst = dt.astimezone(TST)
             except Exception:
                 continue
-
             age_hours = (now_tst - dt_tst).total_seconds() / 3600.0
             if age_hours < -2 or age_hours > 72:
                 continue
-
             clean_title = raw_title
             if source and clean_title.endswith(" - " + source):
                 clean_title = clean_title[: -len(" - " + source)].strip()
             else:
                 clean_title = re.sub(r"\s+-\s+[^-]+$", "", clean_title).strip()
-
             clean_title = strip_dashes(clean_title)
             source_clean = strip_dashes(source) or "財經媒體"
             if not clean_title:
                 continue
-
             kw_score = sum(w for kw, w in NEWS_KEYWORDS if kw.lower() in clean_title.lower())
             freshness = max(0.0, 48.0 - max(0.0, age_hours)) * 0.15
-            total_score = kw_score + freshness
-
             candidates.append({
                 "tag": tag,
                 "title": clean_title,
@@ -284,7 +311,7 @@ def fetch_rss_news(now_tst: datetime, max_items: int = 5) -> list[dict]:
                 "publishedAt": dt_tst.strftime("%m/%d %H:%M"),
                 "link": link,
                 "ageHours": age_hours,
-                "score": total_score,
+                "score": kw_score + freshness,
                 "ts": dt_tst.timestamp(),
             })
 
@@ -293,41 +320,22 @@ def fetch_rss_news(now_tst: datetime, max_items: int = 5) -> list[dict]:
     pool.sort(key=lambda x: (x["score"], x["ts"]), reverse=True)
 
     selected = []
-    selected_tags = set()
-    # 先從三大主題各挑選 1 則高分不重複新聞，確保美股／台指／總經兼顧
+    selected_links = set()
     for tag, _ in RSS_QUERIES:
-        tag_items = [c for c in pool if c["tag"] == tag]
-        for item in tag_items:
+        for item in [c for c in pool if c["tag"] == tag]:
             if any(_is_similar_title(item["title"], s["title"]) for s in selected):
                 continue
-            selected.append({
-                "tag": item["tag"],
-                "title": item["title"],
-                "source": item["source"],
-                "publishedAt": item["publishedAt"],
-                "link": item["link"],
-            })
-            selected_tags.add(item["link"])
+            selected.append({k: item[k] for k in ("tag", "title", "source", "publishedAt", "link")})
+            selected_links.add(item["link"])
             break
-
     for item in pool:
         if len(selected) >= max_items:
             break
-        if item["link"] in selected_tags:
+        if item["link"] in selected_links or any(_is_similar_title(item["title"], s["title"]) for s in selected):
             continue
-        if any(_is_similar_title(item["title"], s["title"]) for s in selected):
-            continue
-        selected.append({
-            "tag": item["tag"],
-            "title": item["title"],
-            "source": item["source"],
-            "publishedAt": item["publishedAt"],
-            "link": item["link"],
-        })
-        selected_tags.add(item["link"])
+        selected.append({k: item[k] for k in ("tag", "title", "source", "publishedAt", "link")})
+        selected_links.add(item["link"])
     return selected
-
-
 def _third_wednesday(year: int, month: int) -> date:
     days_in_month = calendar.monthrange(year, month)[1]
     weds = [date(year, month, d) for d in range(1, days_in_month + 1) if date(year, month, d).weekday() == 2]
@@ -361,7 +369,7 @@ def _tw_recurring_events(today: date) -> list[dict]:
     return events
 
 
-def build_upcoming_events(today: date, horizon_days: int = 7) -> list[dict]:
+def build_upcoming_events(today: date, horizon_days: int = 14) -> list[dict]:
     raw_events = []
     if MACRO_EVENTS_PATH.exists():
         try:
@@ -408,6 +416,193 @@ def build_upcoming_events(today: date, horizon_days: int = 7) -> list[dict]:
     return upcoming
 
 
+def build_radar_v2(anchor_price: float, candidates: list[dict], window_pct: float = 5.0) -> dict:
+    """組裝 v2.0.0 雷達結構：嚴格依距離百分比切分 nearLevels (正負 windowPct 內) 與 farLevels。"""
+    deduped = []
+    # 依優先序保留語意，再依價格排序
+    for item in candidates:
+        p = round(float(item["price"]))
+        if p <= 0:
+            continue
+        if any(abs(p - d["price"]) < 45 for d in deduped):
+            continue
+        dist_pct = round(((p - anchor_price) / anchor_price) * 100.0, 2) if anchor_price else 0.0
+        lvl_type = "support" if p < anchor_price else "resistance"
+        deduped.append({
+            "price": p,
+            "distancePct": dist_pct,
+            "type": lvl_type,
+            "title": strip_dashes(item["title"]),
+            "meaning": strip_dashes(item["meaning"]),
+            "action": strip_dashes(item["action"]),
+        })
+
+    deduped.sort(key=lambda x: x["price"])
+    near_levels = [lvl for lvl in deduped if abs(lvl["distancePct"]) <= window_pct]
+    far_levels = [lvl for lvl in deduped if abs(lvl["distancePct"]) > window_pct]
+
+    return {
+        "anchorPrice": round(anchor_price, 2),
+        "windowPct": window_pct,
+        "nearLevels": near_levels,
+        "farLevels": far_levels,
+    }
+
+
+def build_four_dimensions(twii: dict, us_markets: list[dict], market_as_of: str) -> dict:
+    manual = {}
+    if FOUR_DIM_MANUAL_PATH.exists():
+        try:
+            manual = json.loads(FOUR_DIM_MANUAL_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            manual = {}
+
+    rsi14 = float(twii.get("rsi14") or 50.0)
+    ma20 = float(twii.get("ma20") or 0.0)
+    ma60 = float(twii.get("ma60") or 0.0)
+    price = float(twii.get("price") or 0.0)
+    macd = twii.get("macd") or {}
+    dif = float(macd.get("dif") or 0.0)
+
+    if price >= ma20 and dif > 0:
+        tech_status, tech_label = "bullish", "多頭結構"
+    elif price >= ma20 or (dif <= 0 and float(macd.get("hist") or 0.0) > 0):
+        tech_status, tech_label = "caution", "震盪築底測試"
+    elif price >= ma60:
+        tech_status, tech_label = "caution", "回測季線防線"
+    else:
+        tech_status, tech_label = "bearish", "空方弱勢整理"
+
+    tech_summary = (
+        f"加權收 {price:,.2f} 點，月線 {ma20:,.0f}、季線 {ma60:,.0f}，"
+        f"RSI(14) 為 {rsi14}，MACD 呈{macd.get('status', '整理')}。"
+    )
+
+    fx = next((m for m in us_markets if m.get("symbol") == "TWD=X"), None)
+    fx_note = f"美元兌台幣 {fx['price']} 元" if fx else "匯率觀察中"
+
+    default_manual = {
+        "macro": {
+            "status": "caution",
+            "label": "中性偏緊（人工校準）",
+            "summary": f"總經景氣與利率政策待每月數據更新校準；目前{fx_note}。",
+            "mode": "manual",
+            "asOfDate": "2026-12-02",
+            "staleAfterDays": 7,
+        },
+        "valuation": {
+            "status": "caution",
+            "label": "高檔警戒（人工校準）",
+            "summary": "大盤估值位階須對照證交所最新每月本益比與淨值比校準。",
+            "mode": "manual",
+            "asOfDate": "2026-12-02",
+            "staleAfterDays": 7,
+        },
+        "chips": {
+            "status": "neutral",
+            "label": "法人分歧（人工校準）",
+            "summary": "外資期現貨未平倉與上市融資維持率須每日盤後人工核對。",
+            "mode": "manual",
+            "asOfDate": "2026-12-02",
+            "staleAfterDays": 5,
+        },
+    }
+
+    out = {}
+    for k in ("macro", "valuation", "chips"):
+        src = manual.get(k) or default_manual[k]
+        out[k] = {
+            "status": src.get("status", "neutral"),
+            "label": strip_dashes(src.get("label", "待校準")),
+            "summary": strip_dashes(src.get("summary", "")),
+            "mode": "manual",
+            "asOfDate": src.get("asOfDate", "2026-12-02"),
+            "staleAfterDays": int(src.get("staleAfterDays", 7)),
+        }
+
+    out["technical"] = {
+        "status": tech_status,
+        "label": tech_label,
+        "summary": strip_dashes(tech_summary),
+        "mode": "auto",
+        "asOfDate": market_as_of,
+        "staleAfterDays": 3,
+    }
+    return out
+def build_playbook(anchor_close: float, key_line: int, supports: list[int], pressures: list[int], twii: dict, first_up: int, first_down: int) -> dict:
+    ma20 = float(twii.get("ma20") or 0.0)
+    ma60 = float(twii.get("ma60") or 0.0)
+    rsi14 = float(twii.get("rsi14") or 50.0)
+    nearest_sup = supports[-1] if supports else first_down
+    nearest_res = pressures[0] if pressures else first_up
+    inv_price = round(min(nearest_sup, ma20)) if ma20 > 0 and anchor_close >= ma20 else nearest_sup
+
+    if anchor_close >= key_line and rsi14 >= 50:
+        regime = "偏多震盪格局（站穩多空關鍵線）"
+    elif anchor_close >= ma60:
+        regime = "高檔區間換手（關鍵線附近拉鋸）"
+    else:
+        regime = "空方弱勢整理（反彈遇壓警戒）"
+
+    watch_low = min(nearest_sup, key_line)
+    watch_high = max(key_line, round(anchor_close))
+    bullets = [
+        f"多空分水嶺鎖定 {key_line:,} 點，站穩才看上檔第一目標 {first_up:,} 點。",
+        f"高勝率觀察區間為 {watch_low:,} 至 {watch_high:,} 點，不於半空中盲目追價。",
+        f"結構失效防守線設於 {inv_price:,} 點，帶量跌破且站不回須依紀律減碼止損。",
+    ]
+
+    return {
+        "regime": strip_dashes(regime),
+        "watchZone": {
+            "low": watch_low,
+            "high": watch_high,
+            "label": "高勝率觀察區",
+            "summary": f"回測 {watch_low:,} 至 {watch_high:,} 點止跌收腳再切入，盈虧比須達 2 比 1 以上。",
+        },
+        "invalidationLevel": {
+            "price": inv_price,
+            "label": "結構失效防守線",
+            "rule": f"若帶量跌破 {inv_price:,} 點且無法於收盤前站回，衛星部位無條件止損、核心檢視降槓桿。",
+        },
+        "firstTargetUp": {
+            "price": first_up,
+            "label": "第一上檔目標",
+        },
+        "summaryBullets": [strip_dashes(b) for b in bullets],
+    }
+
+
+def localize_prompt_context(raw_ctx: dict) -> dict:
+    """將送入 AI 摘要的欄位鍵名全面轉為中文對照標籤，從源頭杜絕英文變數外漏。"""
+    localized = {}
+    for k, v in raw_ctx.items():
+        zh_key = FIELD_LABEL_MAP.get(k, k)
+        if k == "twii" and isinstance(v, dict):
+            localized[zh_key] = {
+                "收盤價": v.get("price"),
+                "漲跌點數": v.get("change"),
+                "漲跌幅百分比": v.get("changePct"),
+                "資料日": v.get("date"),
+                "月線": v.get("ma20"),
+                "季線": v.get("ma60"),
+                "RSI指標": v.get("rsi14"),
+                "技術狀態": v.get("rsiNote"),
+                "MACD狀態": (v.get("macd") or {}).get("status"),
+            }
+        elif k == "taifexNight" and isinstance(v, dict):
+            localized[zh_key] = {
+                "名稱": v.get("name"),
+                "收盤價": v.get("close"),
+                "最高": v.get("high"),
+                "最低": v.get("low"),
+                "漲跌幅百分比": v.get("diffRate"),
+            }
+        else:
+            localized[zh_key] = v
+    return localized
+
+
 def build_rule_summary(brief_core: dict, news: list[dict], events: list[dict]) -> dict:
     us = {m["symbol"]: m for m in brief_core.get("usMarkets", [])}
     sox = us.get("^SOX")
@@ -419,7 +614,6 @@ def build_rule_summary(brief_core: dict, news: list[dict], events: list[dict]) -
     supports = brief_core.get("supports", [])
     first_up = brief_core["firstTargetUp"]
 
-    # 催化劑 1：隔夜美股半導體與夜盤表現
     us_parts = []
     if sox:
         us_parts.append(f"費半 {sox['changePct']:+.2f}%")
@@ -433,7 +627,6 @@ def build_rule_summary(brief_core: dict, news: list[dict], events: list[dict]) -
     else:
         cat1 = f"隔夜半導體與現貨：{us_text}，加權前日收 {twii.get('price', 0):,.2f}，盤前以多空關鍵線 {key_line:,} 作為多空分水嶺。"
 
-    # 催化劑 2：技術結構與均線動能
     ma20 = twii.get("ma20", 0)
     ma60 = twii.get("ma60", 0)
     rsi14 = twii.get("rsi14", 50)
@@ -446,21 +639,18 @@ def build_rule_summary(brief_core: dict, news: list[dict], events: list[dict]) -
     )
     cat2 = f"波段與動能結構：大盤{trend_rel}，RSI(14) 為 {rsi14}（{twii.get('rsiNote', '')}），MACD 呈現{macd.get('status', '整理')}。"
 
-    # 催化劑 3：近期事件節點與焦點新聞
     if events and news:
-        ev0 = events[0]
-        nw0 = news[0]
+        ev0, nw0 = events[0], news[0]
         cat3 = f"事件與新聞催化：最近焦點為 {ev0['countdown']}（{ev0['dateLabel']}）{ev0['title']}；隔夜焦點新聞追蹤【{nw0['source']}】{nw0['title']}。"
     elif events:
         ev0 = events[0]
         cat3 = f"事件節點倒數：最近重大節點為 {ev0['countdown']}（{ev0['dateLabel']}）{ev0['title']}（{ev0['note']}）。"
     elif news:
         nw0 = news[0]
-        cat3 = f"隔夜新聞脈動：近 7 日無重大總經排程，盤前焦點鎖定【{nw0['source']}】{nw0['title']}。"
+        cat3 = f"隔夜新聞脈動：近兩週無重大總經排程，盤前焦點鎖定【{nw0['source']}】{nw0['title']}。"
     else:
-        cat3 = "消息面平靜：近 7 日無重大排程事件且新聞更新中，開盤回歸量價與關鍵點位紀律。"
+        cat3 = "消息面平靜：近期無重大排程事件，開盤回歸量價與關鍵點位紀律。"
 
-    # 雙週期提醒
     has_near_high = any(e["impact"] == "high" and e["daysLeft"] <= 3 for e in events)
     if has_near_high:
         near_ev = next(e for e in events if e["impact"] == "high" and e["daysLeft"] <= 3)
@@ -473,7 +663,7 @@ def build_rule_summary(brief_core: dict, news: list[dict], events: list[dict]) -
         core_rem = f"核心倉（0050／00685L）：現價低於月線 {ma20:,.0f}，優先檢視維持率安全墊，嚴格分批不搶反彈。"
 
     nearest_sup = supports[-1] if supports else brief_core["firstTargetDown"]
-    sat_rem = f"衛星倉（短線）：早盤緊盯關鍵線 {key_line:,}，站穩往第一關滿足點 {first_up:,} 推演；跌破且無力站回則看支撐 {nearest_sup:,} 嚴守停損。"
+    sat_rem = f"衛星倉（短線）：早盤緊盯多空關鍵線 {key_line:,}，站穩往第一上檔目標 {first_up:,} 推演；跌破結構支撐 {nearest_sup:,} 則無條件止損。"
 
     return {
         "mode": "rule",
@@ -488,7 +678,7 @@ def try_gemini_summary(brief_core: dict, news: list[dict], events: list[dict]) -
     if not api_key:
         return None
 
-    context_payload = {
+    raw_context = {
         "tradeDate": brief_core["tradeDate"],
         "anchorLabel": brief_core["anchorLabel"],
         "anchorClose": brief_core["anchorClose"],
@@ -497,35 +687,31 @@ def try_gemini_summary(brief_core: dict, news: list[dict], events: list[dict]) -
         "nearestSupport": brief_core["supports"][-1] if brief_core.get("supports") else brief_core["firstTargetDown"],
         "taifexNight": brief_core.get("taifexNight"),
         "twii": brief_core.get("twii"),
-        "usMarkets": brief_core.get("usMarkets"),
-        "upcomingEvents": events,
-        "newsHeadlines": [{"tag": n["tag"], "source": n["source"], "title": n["title"]} for n in news],
+        "usMarkets": [{"名稱": m["label"], "價格": m["price"], "漲跌幅百分比": m["changePct"]} for m in (brief_core.get("usMarkets") or [])],
+        "upcomingEvents": [{"日期": e["date"], "標題": e["title"], "倒數": e["countdown"]} for e in events],
+        "newsHeadlines": [{"分類": n["tag"], "來源": n["source"], "標題": n["title"]} for n in news],
     }
+    zh_context = localize_prompt_context(raw_context)
 
     prompt = (
         "你是專業台股買方盤前分析師。請嚴格根據以下提供的真實 JSON 數據、事件與新聞標題，"
-        "產出繁體中文盤前摘要 JSON。嚴格規定："
+        "產出純繁體中文盤前摘要 JSON。嚴格規定："
         "1. 只能引用 JSON 內實際出現的數字、事件與新聞，絕對不可編造未提供的數值或消息。"
-        "2. 禁止使用任何破折號（包含 — 與 –），改用冒號或頓號分隔。"
-        "3. 回傳格式必須是單一 JSON 物件，欄位為："
+        "2. 禁止使用任何英文駝峰或底線程式碼欄位名（例如禁止出現 nearestSupport、firstTargetUp 等字樣），一律使用中文名稱。"
+        "3. 禁止使用任何破折號（包含 — 與 –），改用冒號或頓號分隔。"
+        "4. 回傳格式必須是單一 JSON 物件，欄位為："
         "catalysts（固定 3 條字串陣列，分別涵蓋隔夜美股半導體／夜盤、台股技術結構、近期事件與新聞催化）、"
         "coreReminder（1 句給 0050／00685L 核心長線倉的提醒）、"
         "satelliteReminder（1 句給衛星短線操作關鍵線與目標點位的提醒）。\n\n"
-        + json.dumps(context_payload, ensure_ascii=False)
+        + json.dumps(zh_context, ensure_ascii=False)
     )
 
     body = json.dumps({
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "responseMimeType": "application/json",
-            "temperature": 0.2,
-        },
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
     }).encode("utf-8")
+    headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
 
-    headers = {
-        "Content-Type": "application/json",
-        "x-goog-api-key": api_key,
-    }
     for model in ("gemini-3.5-flash-lite", "gemini-3.8-flash"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         try:
@@ -542,45 +728,202 @@ def try_gemini_summary(brief_core: dict, news: list[dict], events: list[dict]) -
                 or not isinstance(core_rem, str) or not core_rem.strip()
                 or not isinstance(sat_rem, str) or not sat_rem.strip()
             ):
-                print(f"Gemini {model} invalid JSON schema, fallback")
                 continue
-            print(f"Gemini summary succeeded via {model}")
-            return {
+            cand = {
                 "mode": "gemini",
                 "catalysts": [strip_dashes(c) for c in catalysts],
                 "coreReminder": strip_dashes(core_rem),
                 "satelliteReminder": strip_dashes(sat_rem),
             }
-        except urllib.error.HTTPError as err:
-            try:
-                err_body = err.read().decode("utf-8", errors="replace")[:240]
-            except Exception:
-                err_body = ""
-            err_body = err_body.replace(api_key, "[REDACTED]")
-            print(f"Gemini {model} HTTPError {err.code}: {err_body}")
+            leaks = find_leaked_tokens("\n".join(cand["catalysts"] + [cand["coreReminder"], cand["satelliteReminder"]]))
+            if leaks:
+                print(f"Gemini {model} leaked tokens {leaks}, fallback")
+                continue
+            return cand
         except Exception as err:
-            msg = str(err).replace(api_key, "[REDACTED]")[:240]
+            msg = str(err).replace(api_key, "[REDACTED]")[:200]
             print(f"Gemini {model} error: {type(err).__name__}: {msg}")
     return None
+def find_leaked_tokens(text: str) -> list[str]:
+    if not text:
+        return []
+    hits = []
+    for m in CAMEL_CASE_RE.findall(text):
+        if m not in WHITELIST_TOKENS:
+            hits.append(m)
+    for m in SNAKE_CASE_RE.findall(text):
+        if m not in WHITELIST_TOKENS:
+            hits.append(m)
+    return sorted(set(hits))
+
+
+def _strip_html_for_text_check(html_text: str) -> str:
+    no_style = re.sub(r"<style[^>]*>.*?</style>", " ", html_text, flags=re.DOTALL | re.IGNORECASE)
+    no_script = re.sub(r"<script[^>]*>.*?</script>", " ", no_style, flags=re.DOTALL | re.IGNORECASE)
+    return re.sub(r"<[^>]+>", " ", no_script)
+
+
+def _collect_user_facing_strings(brief: dict) -> list[str]:
+    texts = []
+    for k in ("headline", "anchorLabel", "keyLineNote"):
+        if brief.get(k):
+            texts.append(str(brief[k]))
+    meta = brief.get("meta") or {}
+    if meta.get("sourceLabel"):
+        texts.append(str(meta["sourceLabel"]))
+    for m in (brief.get("metrics") or []):
+        for k in ("label", "timeframe", "unit", "source"):
+            if m.get(k):
+                texts.append(str(m[k]))
+    for dim in (brief.get("fourDimensions") or {}).values():
+        if isinstance(dim, dict):
+            for k in ("label", "summary"):
+                if dim.get(k):
+                    texts.append(str(dim[k]))
+    pb = brief.get("playbook") or {}
+    if pb.get("regime"):
+        texts.append(str(pb["regime"]))
+    for bk in ("watchZone", "invalidationLevel", "firstTargetUp"):
+        blk = pb.get(bk) or {}
+        for k in ("label", "summary", "rule"):
+            if blk.get(k):
+                texts.append(str(blk[k]))
+    for b in (pb.get("summaryBullets") or []):
+        texts.append(str(b))
+    radar = brief.get("radar") or {}
+    for lvl in (radar.get("nearLevels") or []) + (radar.get("farLevels") or []):
+        for k in ("title", "meaning", "action"):
+            if lvl.get(k):
+                texts.append(str(lvl[k]))
+    for ev in (brief.get("events") or []):
+        for k in ("title", "note", "countdown", "dateLabel"):
+            if ev.get(k):
+                texts.append(str(ev[k]))
+    summ = brief.get("summary") or {}
+    for c in (summ.get("catalysts") or []):
+        texts.append(str(c))
+    for k in ("coreReminder", "satelliteReminder"):
+        if summ.get(k):
+            texts.append(str(summ[k]))
+    for n in (brief.get("news") or []):
+        for k in ("tag", "title", "source"):
+            if n.get(k):
+                texts.append(str(n[k]))
+    return texts
+
+
+def validate_and_sanitize(brief: dict, html_text: str | None = None) -> dict:
+    meta = brief.get("meta")
+    if not isinstance(meta, dict):
+        raise ValueError("Missing required 'meta' object")
+    for req_k in ("briefDate", "generatedAt", "marketAsOfDate", "sourceLabel", "pdfPath"):
+        if not str(meta.get(req_k, "")).strip():
+            raise ValueError(f"Missing meta.{req_k}")
+    for dk in ("briefDate", "marketAsOfDate"):
+        if not DATE_ISO_RE.match(str(meta[dk])):
+            raise ValueError(f"Invalid date format for meta.{dk}: {meta[dk]}")
+    brief_date = meta["briefDate"]
+
+    metrics = brief.get("metrics")
+    if not isinstance(metrics, list) or not metrics:
+        raise ValueError("metrics must be a non-empty list")
+    for idx, m in enumerate(metrics):
+        for mk in ("id", "label", "ticker", "timeframe", "asOfDate", "source"):
+            if not str(m.get(mk, "")).strip():
+                raise ValueError(f"metrics[{idx}] missing {mk}")
+        if m.get("value") is None:
+            raise ValueError(f"metrics[{idx}] missing value")
+        if not DATE_ISO_RE.match(str(m["asOfDate"])):
+            raise ValueError(f"metrics[{idx}] invalid asOfDate: {m['asOfDate']}")
+
+    dims = brief.get("fourDimensions")
+    if not isinstance(dims, dict):
+        raise ValueError("Missing fourDimensions")
+    for dk in ("macro", "valuation", "chips", "technical"):
+        d = dims.get(dk)
+        if not isinstance(d, dict):
+            raise ValueError(f"Missing fourDimensions.{dk}")
+        if d.get("status") not in {"bullish", "neutral", "caution", "bearish"}:
+            raise ValueError(f"Invalid status in fourDimensions.{dk}: {d.get('status')}")
+        if d.get("mode") not in ("auto", "manual"):
+            raise ValueError(f"Invalid mode in fourDimensions.{dk}: {d.get('mode')}")
+        if not str(d.get("label", "")).strip() or not str(d.get("summary", "")).strip():
+            raise ValueError(f"Empty label/summary in fourDimensions.{dk}")
+        if not DATE_ISO_RE.match(str(d.get("asOfDate", ""))):
+            raise ValueError(f"Invalid asOfDate in fourDimensions.{dk}: {d.get('asOfDate')}")
+
+    pb = brief.get("playbook")
+    if not isinstance(pb, dict) or not str(pb.get("regime", "")).strip():
+        raise ValueError("Missing playbook.regime")
+    if not (pb.get("invalidationLevel") or {}).get("price") or not (pb.get("invalidationLevel") or {}).get("rule"):
+        raise ValueError("Missing playbook.invalidationLevel price/rule")
+    if not (pb.get("firstTargetUp") or {}).get("price"):
+        raise ValueError("Missing playbook.firstTargetUp.price")
+    if not (pb.get("summaryBullets") or []):
+        raise ValueError("Missing playbook.summaryBullets")
+
+    radar = brief.get("radar")
+    if not isinstance(radar, dict) or not radar.get("anchorPrice"):
+        raise ValueError("Missing radar.anchorPrice")
+    if not isinstance(radar.get("nearLevels"), list) or not isinstance(radar.get("farLevels"), list):
+        raise ValueError("radar.nearLevels and farLevels must be lists")
+
+    events = brief.get("events")
+    if not isinstance(events, list):
+        raise ValueError("events must be a list")
+    for idx, ev in enumerate(events):
+        ev_date = str(ev.get("date", "")).strip()
+        if not DATE_ISO_RE.match(ev_date):
+            raise ValueError(f"events[{idx}] invalid date: {ev_date}")
+        if ev_date < brief_date:
+            raise ValueError(f"Expired event detected in events[{idx}]: {ev_date} < {brief_date} ({ev.get('title')})")
+
+    leaks = []
+    for s in _collect_user_facing_strings(brief):
+        leaks.extend(find_leaked_tokens(s))
+    if html_text:
+        leaks.extend(find_leaked_tokens(_strip_html_for_text_check(html_text)))
+    if leaks:
+        raise ValueError(f"Quality gate blocked leaked variable/code tokens: {sorted(set(leaks))}")
+    return brief
+
+def atomic_write_text(target: Path, content: str) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=target.name + ".", suffix=".tmp", dir=str(target.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(content)
+        os.replace(tmp_path, target)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def build_brief() -> dict:
     now_tst = datetime.now(TST)
     us_markets = []
-    twii_data = None
-    for sym, label in YAHOO_SYMBOLS:
+    for sym, label, ticker, unit in YAHOO_SYMBOLS:
         item = fetch_yahoo_chart(sym)
-        if sym == "^TWII":
-            twii_data = item
-        else:
-            us_markets.append({
-                "symbol": sym,
-                "label": label,
-                "price": item["price"],
-                "change": item["change"],
-                "changePct": item["changePct"],
-                "date": item["lastDate"],
-            })
+        us_markets.append({
+            "symbol": sym,
+            "ticker": ticker,
+            "label": label,
+            "unit": unit,
+            "price": item["price"],
+            "change": item["change"],
+            "changePct": item["changePct"],
+            "date": item["lastDate"],
+        })
+
+    twii_data = fetch_yahoo_chart("^TWII")
+    etf_items = []
+    for sym, label, ticker, unit in TW_ETF_SYMBOLS:
+        try:
+            it = fetch_yahoo_chart(sym)
+            etf_items.append({"ticker": ticker, "label": label, "unit": unit, "item": it})
+        except Exception:
+            continue
 
     tx_night = fetch_taifex_tx("1")
     tx_day = fetch_taifex_tx("0")
@@ -596,56 +939,52 @@ def build_brief() -> dict:
     rsi14 = calc_rsi(closes, 14)
     macd = calc_macd(closes)
 
-    # 基準點位優先取台指期夜盤，若期交所 API 暫時無法連線則降級使用加權日 K
     if tx_night and tx_night["close"] > 0 and tx_night["high"] > 0 and tx_night["low"] > 0:
-        anchor_high = tx_night["high"]
-        anchor_low = tx_night["low"]
-        anchor_close = tx_night["close"]
+        anchor_high, anchor_low, anchor_close = tx_night["high"], tx_night["low"], tx_night["close"]
         anchor_label = f"{tx_night['name']}夜盤"
     else:
         last_bar = bars[-1]
-        anchor_high = last_bar["high"]
-        anchor_low = last_bar["low"]
-        anchor_close = last_bar["close"]
-        anchor_label = "加權現貨 (夜盤備援)"
+        anchor_high, anchor_low, anchor_close = last_bar["high"], last_bar["low"], last_bar["close"]
+        anchor_label = "加權現貨（夜盤備援）"
 
     pivot = (anchor_high + anchor_low + anchor_close) / 3.0
-    r1 = 2 * pivot - anchor_low
-    s1 = 2 * pivot - anchor_high
-    r2 = pivot + (anchor_high - anchor_low)
-    s2 = pivot - (anchor_high - anchor_low)
-    r3 = anchor_high + 2 * (pivot - anchor_low)
-    s3 = anchor_low - 2 * (anchor_high - pivot)
+    r1, s1 = 2 * pivot - anchor_low, 2 * pivot - anchor_high
+    r2, s2 = pivot + (anchor_high - anchor_low), pivot - (anchor_high - anchor_low)
+    r3, s3 = anchor_high + 2 * (pivot - anchor_low), anchor_low - 2 * (anchor_high - pivot)
 
-    # 20 日與 60 日波段斐波那契
     h20, l20 = (max(highs[-20:]), min(lows[-20:])) if len(highs) >= 20 else (anchor_high, anchor_low)
     h60, l60 = (max(highs[-60:]), min(lows[-60:])) if len(highs) >= 60 else (h20, l20)
-    span20 = max(1.0, h20 - l20)
-    span60 = max(1.0, h60 - l60)
+    span20, span60 = max(1.0, h20 - l20), max(1.0, h60 - l60)
 
-    fib_candidates = [
-        h20 - span20 * 0.382,
-        h20 - span20 * 0.5,
-        h20 - span20 * 0.618,
-        l20 + span20 * 1.272,
-        l20 + span20 * 1.618,
-        h60 - span60 * 0.382,
-        h60 - span60 * 0.5,
-        h60 - span60 * 0.618,
-        l60 + span60 * 1.272,
-        h20,
-        l20,
+    candidates = [
+        {"price": pivot, "title": "多空關鍵樞軸線", "meaning": "今日盤前多空分水嶺", "action": "站穩偏多操作、跌破轉保守防守"},
+        {"price": r1, "title": "樞軸第一壓力", "meaning": "短線強勢突破試金石", "action": "帶量站穩可觀察回測切入"},
+        {"price": r2, "title": "樞軸第二壓力（第一上檔目標）", "meaning": "今日多方優先滿足目標", "action": "接近時勿追高，檢視盈虧比"},
+        {"price": r3, "title": "樞軸第三壓力", "meaning": "極端強勢擴展區", "action": "達標可分批獲利調節衛星倉"},
+        {"price": s1, "title": "樞軸第一支撐", "meaning": "短線回測首道承接區", "action": "觀察 60 分K止跌收腳反應"},
+        {"price": s2, "title": "樞軸第二支撐", "meaning": "盤中弱勢防線", "action": "跌破須嚴守衛星止損"},
+        {"price": s3, "title": "樞軸第三支撐", "meaning": "極端下殺防守區", "action": "未見止跌結構禁止接刀"},
+        {"price": ma20, "title": "20日均線（月線）", "meaning": "波段生命線與成本區", "action": "有效跌破且 3 日站不回啟動減碼"},
+        {"price": ma60, "title": "60日均線（季線）", "meaning": "中期法人趨勢防線", "action": "核心倉位重要防守依據"},
+        {"price": ma5, "title": "5日均線", "meaning": "短線強弱慣性線", "action": "沿線走強續抱、跌破降溫"},
+        {"price": h20, "title": "20日波段前高", "meaning": "近期密集套牢與解套壓區", "action": "觀察是否放量突破轉支撐"},
+        {"price": l20, "title": "20日波段前低", "meaning": "近期多方防守底線", "action": "跌破代表短波段結構轉弱"},
+        {"price": h60, "title": "60日波段高點", "meaning": "季線級結構壓力", "action": "遠期波段觀察目標"},
+        {"price": l60, "title": "60日波段低點", "meaning": "季線級結構支撐", "action": "遠期波段最終防守區"},
+        {"price": h20 - span20 * 0.382, "title": "20日斐波 0.382 回撤", "meaning": "強勢回檔首道支撐", "action": "守穩代表多方買盤積極"},
+        {"price": h20 - span20 * 0.5, "title": "20日斐波 0.500 中值", "meaning": "多空均衡折衷位置", "action": "配合量縮止跌評估試單"},
+        {"price": h20 - span20 * 0.618, "title": "20日斐波 0.618 黃金防線", "meaning": "波段多頭最後支撐防線", "action": "帶量跌破視為結構失效"},
+        {"price": l20 + span20 * 1.272, "title": "20日斐波 1.272 擴展", "meaning": "突破前高後第一波段滿足", "action": "衛星短單分批停利區"},
+        {"price": l20 + span20 * 1.618, "title": "20日斐波 1.618 擴展", "meaning": "強勢主升滿足目標", "action": "留意高檔背離降槓桿"},
+        {"price": h60 - span60 * 0.618, "title": "60日斐波 0.618 黃金防線", "meaning": "大波段關鍵支撐", "action": "核心倉位中線觀察點"},
     ]
 
-    raw_levels = [r1, r2, r3, s1, s2, s3, ma5, ma20, ma60] + fib_candidates
-    all_levels = dedup_levels([round(x) for x in raw_levels if x > 0], min_gap=45)
+    radar = build_radar_v2(anchor_close, candidates, window_pct=5.0)
+    all_prices = [x["price"] for x in radar["nearLevels"] + radar["farLevels"]]
+    supports_asc = sorted([p for p in all_prices if p < anchor_close])[-10:]
+    pressures = sorted([p for p in all_prices if p > anchor_close])[:10]
 
     key_line = round(pivot)
-    supports = sorted([v for v in all_levels if v < anchor_close], reverse=True)[:10]
-    supports_asc = sorted(supports)
-    pressures = sorted([v for v in all_levels if v > anchor_close])[:10]
-
-    # 今日往上第一關滿足點：取 Classic R2 與近 3 道壓力中合理之日內目標，另保留波段斐波 1.272
     first_target_up = round(r2) if r2 > anchor_close else (pressures[1] if len(pressures) > 1 else round(r2))
     first_target_down = round(s2) if s2 < anchor_close else (supports_asc[-2] if len(supports_asc) >= 2 else round(s2))
 
@@ -664,9 +1003,43 @@ def build_brief() -> dict:
         "超賣反彈觀察 (<30)"
     )
 
+    twii_obj = {
+        "price": twii_data["price"] if twii_data else 0,
+        "change": twii_data["change"] if twii_data else 0,
+        "changePct": twii_data["changePct"] if twii_data else 0,
+        "date": twii_data["lastDate"] if twii_data else now_tst.strftime("%Y-%m-%d"),
+        "ma5": ma5,
+        "ma20": ma20,
+        "ma60": ma60,
+        "rsi14": rsi14,
+        "rsiNote": rsi_note,
+        "macd": macd,
+    }
+
+    brief_date = now_tst.strftime("%Y-%m-%d")
+    market_as_of = twii_obj["date"] or brief_date
+    pdf_rel = f"reports/daily/{brief_date}.pdf"
+
+    metrics = [
+        {"id": "taiex", "label": "加權指數收盤", "ticker": "TAIEX", "timeframe": "日線", "asOfDate": market_as_of, "value": twii_obj["price"], "unit": "點", "changePct": twii_obj["changePct"], "source": "TWSE / Yahoo Finance"},
+        {"id": "taiex_rsi14", "label": "大盤日線強弱指標", "ticker": "TAIEX", "timeframe": "日線", "asOfDate": market_as_of, "value": rsi14, "unit": "", "changePct": None, "source": "TA-Calc"},
+    ]
+    if tx_night:
+        metrics.append({"id": "tx_night", "label": "台指期夜盤收盤", "ticker": tx_night["symbolId"], "timeframe": "夜盤", "asOfDate": brief_date, "value": round(tx_night["close"]), "unit": "點", "changePct": tx_night["diffRate"], "source": "期交所夜盤"})
+    for etf in etf_items:
+        it = etf["item"]
+        metrics.append({"id": f"etf_{etf['ticker'].lower()}", "label": etf["label"], "ticker": etf["ticker"], "timeframe": "日線", "asOfDate": it["lastDate"] or market_as_of, "value": it["price"], "unit": etf["unit"], "changePct": it["changePct"], "source": "TWSE / Yahoo Finance"})
+    for m in us_markets:
+        metrics.append({"id": f"us_{m['ticker'].lower().replace('/', '_')}", "label": m["label"], "ticker": m["ticker"], "timeframe": "日線", "asOfDate": m["date"] or market_as_of, "value": m["price"], "unit": m["unit"], "changePct": m["changePct"], "source": "Yahoo Finance"})
+
+    four_dims = build_four_dimensions(twii_obj, us_markets, market_as_of)
+    playbook = build_playbook(anchor_close, key_line, supports_asc, pressures, twii_obj, first_target_up, first_target_down)
+
     brief = {
+        "schemaVersion": SCHEMA_VERSION,
+        "meta": {"briefDate": brief_date, "generatedAt": now_tst.isoformat(timespec="seconds"), "marketAsOfDate": market_as_of, "sourceLabel": "期交所夜盤 / Yahoo Finance / Google News", "pdfPath": pdf_rel},
         "generatedAt": now_tst.strftime("%Y-%m-%d %H:%M:%S TST"),
-        "tradeDate": now_tst.strftime("%Y-%m-%d"),
+        "tradeDate": brief_date,
         "headline": strip_dashes(f"{tx_note} ｜ {sox_note}"),
         "anchorLabel": strip_dashes(anchor_label),
         "anchorClose": round(anchor_close, 2),
@@ -678,25 +1051,18 @@ def build_brief() -> dict:
         "firstTargetDown": first_target_down,
         "taifexNight": tx_night,
         "taifexDay": tx_day,
-        "twii": {
-            "price": twii_data["price"] if twii_data else 0,
-            "change": twii_data["change"] if twii_data else 0,
-            "changePct": twii_data["changePct"] if twii_data else 0,
-            "date": twii_data["lastDate"] if twii_data else "",
-            "ma5": ma5,
-            "ma20": ma20,
-            "ma60": ma60,
-            "rsi14": rsi14,
-            "rsiNote": rsi_note,
-            "macd": macd,
-        },
+        "twii": twii_obj,
         "usMarkets": us_markets,
+        "metrics": metrics,
+        "fourDimensions": four_dims,
+        "playbook": playbook,
+        "radar": radar,
     }
 
     news = fetch_rss_news(now_tst, max_items=5)
-    upcoming_events = build_upcoming_events(now_tst.date(), horizon_days=7)
+    upcoming_events = build_upcoming_events(now_tst.date(), horizon_days=14)
     summary = try_gemini_summary(brief, news, upcoming_events) or build_rule_summary(brief, news, upcoming_events)
-
+    brief["events"] = upcoming_events
     brief["upcomingEvents"] = upcoming_events
     brief["summary"] = summary
     brief["news"] = news
@@ -721,28 +1087,25 @@ def is_brief_fresh_for_today(now_tst: datetime) -> bool:
 
 def main():
     import sys
-
     skip_if_fresh = "--skip-if-fresh" in sys.argv[1:]
     now_tst = datetime.now(TST)
     if skip_if_fresh and is_brief_fresh_for_today(now_tst):
         print(f"Daily brief for {now_tst.strftime('%Y-%m-%d')} is already fresh (>= 05:30 TST); skipping.")
         return
 
+    from render_brief_a4 import build_a4_html, render_brief_pdf
     brief = build_brief()
-    JSON_OUT.parent.mkdir(parents=True, exist_ok=True)
-    JSON_OUT.write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
-    JS_OUT.write_text(
-        "window.TW_DAILY_BRIEF = " + json.dumps(brief, ensure_ascii=False, indent=2) + ";\n",
-        encoding="utf-8",
-    )
-    print(f"Generated daily brief at {brief['generatedAt']}")
-    print(f"Headline: {brief['headline']}")
-    print(f"KeyLine: {brief['keyLine']} | UpTarget: {brief['firstTargetUp']} | RSI14: {brief['twii']['rsi14']} | MACD: {brief['twii']['macd']}")
-    print(f"Events (7d): {len(brief['upcomingEvents'])} | News: {len(brief['news'])} | SummaryMode: {brief['summary']['mode']}")
+    a4_html = build_a4_html(brief)
+    validate_and_sanitize(brief, html_text=a4_html)
 
-    from render_brief_a4 import render_brief_pdf
-
+    atomic_write_text(JSON_OUT, json.dumps(brief, ensure_ascii=False, indent=2) + "\n")
+    atomic_write_text(JS_OUT, "window.TW_DAILY_BRIEF = " + json.dumps(brief, ensure_ascii=False, indent=2) + ";\n")
     render_brief_pdf(brief)
+
+    print(f"Generated daily brief v{SCHEMA_VERSION} at {brief['meta']['generatedAt']}")
+    print(f"Headline: {brief['headline']}")
+    print(f"KeyLine: {brief['keyLine']} | UpTarget: {brief['playbook']['firstTargetUp']['price']} | Invalid: {brief['playbook']['invalidationLevel']['price']}")
+    print(f"NearLevels: {len(brief['radar']['nearLevels'])} | FarLevels: {len(brief['radar']['farLevels'])} | Events: {len(brief['events'])}")
 
 
 if __name__ == "__main__":
