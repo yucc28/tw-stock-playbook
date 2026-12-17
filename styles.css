@@ -25,7 +25,7 @@
   --amber-bg: rgba(227, 160, 56, 0.14);
   --info: #5E9AD6;
   --info-bg: rgba(94, 154, 214, 0.14);
-  --card-sh: 0 1px 0 rgba(255, 255, 255, 0.03);
+  --card-sh: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 1px 2px rgba(0, 0, 0, 0.28);
   --sans: "Noto Sans TC", -apple-system, "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --serif: var(--sans);
   --mono: var(--sans);
@@ -37,16 +37,16 @@
   color-scheme: dark;
 }
 
-/* 切換：Archival Paper Desk（研究報刊淺色主題） */
+/* 切換：Light Porcelain（機構陶瓷淺白主題） */
 :root[data-theme="light"] {
-  --bg: #F6F5F0;
+  --bg: #F6F6F3;
   --surface: #FFFFFF;
-  --sunk: #ECEAE2;
-  --line: #D8D4C9;
-  --line2: #E7E4DC;
+  --sunk: #EFEFEA;
+  --line: #DCDAD2;
+  --line2: #E9E7E0;
   --fg: #14171C;
   --fg2: #4A505C;
-  --fg3: #6C727F;
+  --fg3: #646A78;
   --accent: #1D3557;
   --accent-hi: #142640;
   --on-accent: #FFFFFF;
@@ -61,7 +61,7 @@
   --amber-bg: #FCF3E1;
   --info: #1D3557;
   --info-bg: rgba(29, 53, 87, 0.1);
-  --card-sh: 0 1px 2px rgba(20, 23, 28, 0.04);
+  --card-sh: 0 1px 2px rgba(20, 23, 28, 0.05);
   color-scheme: light;
 }
 
@@ -492,11 +492,11 @@ main.main {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px 18px;
-  padding: 14px 18px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--accent);
-  border-radius: var(--r-md);
+  padding: 14px 16px;
+  background: var(--sunk);
+  border: none;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
   margin-bottom: 14px;
 }
 
@@ -2416,5 +2416,239 @@ main.main,
   }
   .accordion-card > summary + .accordion-body {
     padding: 14px;
+  }
+}
+
+/* ================= v2.5：比例橫向關鍵價位區間圖與無縫停靠檢視列 ================= */
+.range-chart-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.range-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--line2);
+}
+
+.range-title-block h2 {
+  margin: 0 0 6px;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.range-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 13px;
+  color: var(--fg2);
+}
+
+.range-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.range-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  display: inline-block;
+  flex: none;
+}
+
+.range-swatch.is-invalid {
+  background: repeating-linear-gradient(45deg, var(--bull), var(--bull) 2px, transparent 2px, transparent 5px);
+  border: 1px solid var(--bull);
+}
+
+.range-swatch.is-support {
+  background: var(--bear);
+}
+
+.range-swatch.is-watch {
+  background: var(--amber);
+}
+
+.range-swatch.is-target {
+  background: var(--accent);
+}
+
+.range-svg-stage {
+  padding: 12px 14px 8px;
+  background: var(--surface);
+}
+
+.range-svg-hint {
+  display: none;
+  font-size: 13px;
+  color: var(--fg3);
+  margin: 0 0 6px 4px;
+}
+
+.range-svg-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.range-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.range-node {
+  cursor: pointer;
+}
+
+.range-node:focus {
+  outline: none;
+}
+
+.range-node:focus-visible .range-node-ring,
+.range-node.is-selected .range-node-ring {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  opacity: 1;
+}
+
+.range-node-pill {
+  transition: fill 140ms var(--ease), stroke 140ms var(--ease);
+}
+
+.range-dock {
+  border-top: 1px solid var(--line2);
+  background: var(--sunk);
+  padding: 14px 18px;
+}
+
+.range-dock-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.range-dock-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 10px;
+}
+
+.range-dock-title strong {
+  font-size: 1rem;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.range-dock-delta {
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-dock-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.range-dock-meta {
+  display: grid;
+  gap: 4px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.range-sim-bar {
+  border-top: 1px solid var(--line2);
+  padding: 14px 18px 16px;
+  background: var(--surface);
+}
+
+.range-sim-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.range-sim-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.range-sim-slider-wrap {
+  margin-bottom: 10px;
+}
+
+.range-sim-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.range-sim-alert {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--bull-bg);
+  border-left: 4px solid var(--bull);
+  color: var(--bull);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.range-far-details {
+  border-top: 1px solid var(--line2);
+  padding: 8px 18px 12px;
+  margin-top: 0;
+}
+
+.range-far-details summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg2);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+@media (max-width: 767px) {
+  .range-toolbar,
+  .range-dock,
+  .range-sim-bar,
+  .range-far-details {
+    padding-inline: 14px;
+  }
+  .range-svg-stage {
+    padding: 10px 10px 8px;
+  }
+  .range-svg-hint {
+    display: block;
+  }
+  .range-svg {
+    min-width: 620px;
+  }
+  .range-sim-presets .btn {
+    min-height: 44px;
   }
 }
