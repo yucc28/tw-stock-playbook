@@ -2195,9 +2195,9 @@ main.main,
 /* 波浪專區：桌機雙欄工作台 ＋ 連體分段開關 */
 .wave-workbench {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
   margin-bottom: 18px;
 }
 
@@ -2205,7 +2205,7 @@ main.main,
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
   margin-bottom: 18px;
 }
 
@@ -2215,11 +2215,15 @@ main.main,
   border-radius: var(--r-lg);
   padding: 18px 20px;
   margin-bottom: 18px;
+  min-width: 0;
 }
 
 .wave-workbench .wave-section-card,
 .wave-bottom-grid .wave-section-card {
   margin-bottom: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .wave-mode-bar {
