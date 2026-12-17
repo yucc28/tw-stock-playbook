@@ -578,7 +578,6 @@
     setSyncLabel("雲端同步中...");
     renderAuthArea();
     renderAssets();
-    renderChecklist();
     try {
       const pbRef = fbDb.collection("users").doc(currentUser.uid).collection("playbook").doc("state");
       const pbSnap = await pbRef.get();
@@ -877,6 +876,79 @@
       ])
     );
 
+    const coreIds = ["taiex", "etf_0050", "etf_00631l", "etf_00685l", "taiex_rsi14"];
+    const topFiveMetrics = coreIds
+      .map((id) => brief.metrics.find((m) => m.id === id))
+      .filter(Boolean);
+
+    if (topFiveMetrics.length) {
+      root.appendChild(
+        el("div", { className: "tw-ticker-shell" }, [
+          el("div", { className: "tw-ticker-hint", textContent: "← 左右滑動查看 5 大核心指數 →" }),
+          el("div", { className: "tw-ticker-strip", role: "region", "aria-label": "每日核心指數橫向速報" },
+            topFiveMetrics.map((m) => {
+              const chg = m.changePct;
+              const hasChg = chg !== null && chg !== undefined;
+              const rsiNote = m.id === "taiex_rsi14" ? (brief.twii?.rsiNote || "日線強弱") : "";
+              return el("div", { className: "tw-ticker-cell" }, [
+                el("div", { className: "tw-ticker-top" }, [
+                  el("span", { className: "tw-ticker-code", textContent: m.id === "taiex_rsi14" ? "RSI(14)" : m.ticker }),
+                  el("span", { className: "tw-ticker-name", textContent: m.label })
+                ]),
+                el("div", { className: "tw-ticker-val-row" }, [
+                  el("strong", { className: "tw-ticker-val num", textContent: Number(m.value).toLocaleString("zh-TW") + (m.unit ? " " + m.unit : "") }),
+                  hasChg
+                    ? el("span", { className: "tw-ticker-chg num " + (chg >= 0 ? "text-bull" : "text-bear"), textContent: (chg >= 0 ? "+" : "") + chg + "%" })
+                    : el("span", { className: "tw-ticker-chg", style: "color:var(--accent);font-size:13px;", textContent: rsiNote.split(" ")[0] })
+                ]),
+                el("div", { className: "tw-ticker-sub num", textContent: `${m.timeframe} · ${m.asOfDate}` })
+              ]);
+            })
+          )
+        ])
+      );
+    }
+
+    const nearLvlsPre = brief.radar.nearLevels || [];
+    const farLvlsPre = brief.radar.farLevels || [];
+    const allLvlsPre = [...nearLvlsPre, ...farLvlsPre];
+    const supNearest = nearLvlsPre.filter((l) => l.type === "support").slice(-1)[0] || null;
+    const resNearest = nearLvlsPre.filter((l) => l.type === "resistance")[0] || null;
+
+    const stripCapsules = [
+      { label: "失效防守線", price: brief.playbook.invalidationLevel.price, tone: "is-danger" },
+      supNearest ? { label: "最近支撐", price: supNearest.price, tone: "is-good" } : null,
+      { label: "當日基準", price: Math.round(brief.radar.anchorPrice), tone: "" },
+      resNearest ? { label: "最近壓力", price: resNearest.price, tone: "" } : null,
+      { label: "第一上檔目標", price: brief.playbook.firstTargetUp.price, tone: "is-danger" }
+    ].filter(Boolean);
+
+    root.appendChild(
+      el("div", { className: "key-levels-strip", role: "region", "aria-label": "橫向關鍵位階速掃帶" },
+        stripCapsules.map((cap) => {
+          const isAct = Number(selectedRadarPrice) === Number(cap.price);
+          return el("button", {
+            type: "button",
+            className: `key-level-pill ${cap.tone}${isAct ? " is-active" : ""}`,
+            "aria-pressed": isAct ? "true" : "false",
+            onClick: () => {
+              const exact = allLvlsPre.find((l) => l.price === cap.price);
+              if (exact) {
+                selectedRadarPrice = exact.price;
+              } else {
+                selectedRadarPrice = cap.price;
+              }
+              renderOverview();
+              document.getElementById("radar-detail-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+          }, [
+            el("span", { className: "muted-text", style: "font-size:13px;", textContent: cap.label }),
+            el("strong", { className: "num", textContent: Number(cap.price).toLocaleString("zh-TW") })
+          ]);
+        })
+      )
+    );
+
     const pb = brief.playbook;
     const inv = pb.invalidationLevel;
     const tgtUp = pb.firstTargetUp;
@@ -917,11 +989,11 @@
       el("ul", { className: "ai-quote-list" }, (pb.summaryBullets || []).map((b) => el("li", { textContent: b })))
     ]);
 
-    const coreMetricIds = new Set(["taiex", "taiex_rsi14", "tx_night", "etf_0050", "etf_00631l", "etf_00685l"]);
+    const coreMetricIds = new Set(["tx_night", "us_sox", "us_ixic", "us_gspc", "us_tsm", "us_usd_twd"]);
     const coreMetrics = brief.metrics.filter((m) => coreMetricIds.has(m.id));
     const metricsSection = el("div", { className: "card" }, [
       el("div", { className: "stage-head" }, [
-        el("h2", { textContent: "市場基準數據卡" }),
+        el("h2", { textContent: "夜盤與美股基準數據卡" }),
         el("span", { className: "muted-text num", textContent: "基準日 " + brief.meta.marketAsOfDate })
       ]),
       el("div", { className: "grid-3", style: "margin-bottom:0;" },
@@ -995,7 +1067,18 @@
     const detailBox = el("div", { className: "radar-detail-panel", id: "radar-detail-panel", "aria-live": "polite" });
     function renderRadarDetail() {
       detailBox.innerHTML = "";
-      const sel = allLevels.find((l) => l.price === selectedRadarPrice) || allLevels[0];
+      let sel = allLevels.find((l) => l.price === selectedRadarPrice);
+      if (!sel && Number(selectedRadarPrice) === Math.round(brief.radar.anchorPrice)) {
+        sel = {
+          price: Math.round(brief.radar.anchorPrice),
+          distancePct: 0,
+          type: brief.radar.anchorPrice >= brief.keyLine ? "support" : "resistance",
+          title: "當日基準點位（" + brief.anchorLabel + "）",
+          meaning: "多空強弱計算基準點，相對多空關鍵線 " + Number(brief.keyLine).toLocaleString("zh-TW") + " 點",
+          action: brief.radar.anchorPrice >= brief.keyLine ? "目前站於關鍵線上，守穩觀察第一上檔目標" : "目前位於關鍵線下，須防假突破並守住失效防守線"
+        };
+      }
+      if (!sel) sel = allLevels[0];
       if (!sel) return;
       const distStr = (sel.distancePct >= 0 ? "+" : "") + sel.distancePct.toFixed(2) + "%";
       detailBox.appendChild(
@@ -1350,183 +1433,357 @@
     }
   }
 
-  /* 頁籤 3：交易復盤（智慧交易日 ＋ 空值阻擋 ＋ 戰情快照） */
-  function renderChecklist() {
-    const root = document.getElementById("panel-checklist");
+  /* 頁籤 3：波浪專區 */
+  const WAVE_MAPS = [
+    {
+      id: "cycle_8_34",
+      tabLabel: "5＋3＝8 與 34 浪",
+      title: "1. 艾略特 5＋3＝8 完整循環與 34 浪階層展開",
+      desc: "外層大循環由 5 個推動浪（1-2-3-4-5）與 3 個修正浪（A-B-C）構成；細分一階後，推動浪展開為 21 浪、修正浪展開為 13 浪，合計 34 浪。",
+      svg: '<svg viewBox="0 0 640 230" role="img" aria-label="艾略特 5加3等於8 完整波浪循環與34浪階層展開圖"><line x1="24" y1="196" x2="616" y2="196" stroke="var(--line)" stroke-width="1.5"/><polyline points="32,190 105,126 150,158 285,36 335,84 415,24 475,118 525,74 598,166" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/><polyline points="32,190 62,152 80,165 105,126 128,144 150,158 195,100 222,120 285,36" fill="none" stroke="var(--good)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="100" y="114" fill="var(--fg)" font-size="14" font-weight="700">1</text><text x="146" y="178" fill="var(--good)" font-size="14" font-weight="700">2</text><text x="278" y="26" fill="var(--good)" font-size="14" font-weight="700">3（主升推進）</text><text x="330" y="104" fill="var(--fg2)" font-size="14" font-weight="700">4（禁破1高）</text><text x="410" y="18" fill="var(--bad)" font-size="14" font-weight="700">5</text><text x="470" y="138" fill="var(--bad)" font-size="14" font-weight="700">A(5浪)</text><text x="518" y="64" fill="var(--bad)" font-size="14" font-weight="700">B(3浪)</text><text x="588" y="186" fill="var(--bad)" font-size="14" font-weight="700">C(5浪)</text></svg>'
+    },
+    {
+      id: "multi_tf",
+      tabLabel: "多週期濾網對照",
+      title: "2. 多週期濾網避坑圖：先大週期定格局，再小週期找切入",
+      desc: "新手常死盯 5 分 K 雜訊強行數浪導致反覆停損；正確作法是以日 K／週 K 確認大波段方向，再切入 60 分 K 等待回檔止跌。",
+      svg: '<svg viewBox="0 0 640 230" role="img" aria-label="多週期濾網對照避坑圖：左側5分K雜訊硬數易停損，右側日K定大格局搭配60分K切入"><rect x="16" y="18" width="292" height="194" rx="8" fill="var(--sunk)" stroke="var(--bad)" stroke-width="1.5"/><text x="32" y="46" fill="var(--bad)" font-size="14" font-weight="700">錯誤：只盯 5 分 K 硬數波浪</text><polyline points="36,150 66,95 96,155 128,88 158,160 192,100 226,158 260,110 288,164" fill="none" stroke="var(--bad)" stroke-width="2.2"/><text x="32" y="192" fill="var(--fg2)" font-size="13">盤整雜訊多、無方向濾網 → 雙面巴臉停損</text><rect x="332" y="18" width="292" height="194" rx="8" fill="var(--sunk)" stroke="var(--good)" stroke-width="1.8"/><text x="348" y="46" fill="var(--good)" font-size="14" font-weight="700">正確：日 K 定格局 → 60 分 K 切入</text><polyline points="352,165 430,86 472,116 592,48" fill="none" stroke="var(--good)" stroke-width="3"/><circle cx="472" cy="116" r="6" fill="var(--accent)"/><text x="456" y="142" fill="var(--accent)" font-size="13" font-weight="700">60分K止跌切入</text><text x="348" y="192" fill="var(--fg2)" font-size="13">順日線主升浪，盈虧比自然大於 2 比 1</text></svg>'
+    },
+    {
+      id: "wave2_to_3",
+      tabLabel: "2 浪轉 3 浪規劃",
+      title: "3. 第 2 浪轉第 3 浪高勝率規劃與防守停損線",
+      desc: "第 1 浪推升後，耐心等第 2 浪量縮 3 波回測 0.500 至 0.618 黃金區，守住 1 浪起點即構成第 3 浪主升段的最佳風險報酬比切入點。",
+      svg: '<svg viewBox="0 0 640 230" role="img" aria-label="第2浪轉第3浪高勝率規劃圖：標示1浪推進、2浪量縮回檔觀察區、3浪主升與2浪低點防守停損線"><line x1="24" y1="184" x2="616" y2="184" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 3"/><text x="32" y="204" fill="var(--bad)" font-size="13" font-weight="700">結構失效／認錯停損線：1 浪起點與 2 浪低點（跌破無條件撤退）</text><rect x="195" y="120" width="145" height="44" rx="6" fill="rgba(212,168,83,0.16)" stroke="var(--accent)"/><text x="205" y="140" fill="var(--accent)" font-size="13" font-weight="700">2 浪觀察區 (0.5–0.618)</text><polyline points="42,182 185,78 245,146 270,126 305,152 575,26" fill="none" stroke="var(--good)" stroke-width="3" stroke-linejoin="round"/><text x="110" y="102" fill="var(--fg)" font-size="14" font-weight="700">1 浪推進</text><text x="415" y="54" fill="var(--good)" font-size="15" font-weight="700">3 浪主升延伸段 (1.618+)</text></svg>'
+    },
+    {
+      id: "abc_trap",
+      tabLabel: "ABC 防雷陷阱",
+      title: "4. ABC 修正防雷：辨識 B 浪量縮假突破陷阱",
+      desc: "急殺 A 浪（5 小浪）後常出現拖泥帶水的 3 小浪 B 浪反彈，表面看似轉強卻站不回前高，是散戶最常重倉套牢的誘多陷阱，隨後面臨殺傷力最大的 C 浪（5 小浪）。",
+      svg: '<svg viewBox="0 0 640 230" role="img" aria-label="ABC修正防雷圖：急殺A浪5小浪、弱勢B浪3小浪誘多陷阱區、殺傷力C浪5小浪"><line x1="24" y1="36" x2="616" y2="36" stroke="var(--line)" stroke-dasharray="4 3"/><text x="36" y="28" fill="var(--fg2)" font-size="13">前波高點壓力（B 浪反彈無力站回）</text><rect x="255" y="52" width="165" height="54" rx="6" fill="rgba(232,84,71,0.16)" stroke="var(--bad)"/><text x="266" y="75" fill="var(--bad)" font-size="13" font-weight="700">B 浪假突破陷阱區</text><text x="266" y="95" fill="var(--fg)" font-size="12.5">量縮 3 小浪誘多，禁重倉追高</text><polyline points="46,42 120,145 190,130 275,92 315,112 375,78 465,165 510,148 588,210" fill="none" stroke="var(--bad)" stroke-width="3" stroke-linejoin="round"/><text x="110" y="168" fill="var(--bad)" font-size="14" font-weight="700">A 浪急殺 (5小浪)</text><text x="505" y="196" fill="var(--bad)" font-size="14" font-weight="700">C 浪主跌 (5小浪)</text></svg>'
+    }
+  ];
+  const STORAGE_WAVE_KEY = "tw_stock_playbook_wave_local_v1";
+  let activeWaveMapIdx = 0;
+
+  function loadWaveState() {
+    const def = { mode: "bull", p0: "", p1: "", p2: "", checks: [false, false, false] };
+    try {
+      const raw = localStorage.getItem(STORAGE_WAVE_KEY);
+      if (!raw) return def;
+      const parsed = JSON.parse(raw);
+      return Object.assign(def, parsed, {
+        checks: Array.isArray(parsed.checks) && parsed.checks.length === 3 ? parsed.checks : [false, false, false]
+      });
+    } catch (e) {
+      return def;
+    }
+  }
+
+  function saveWaveState(st) {
+    try { localStorage.setItem(STORAGE_WAVE_KEY, JSON.stringify(st)); } catch (e) {}
+  }
+
+  let waveState = loadWaveState();
+
+  function renderWaveHub() {
+    const root = document.getElementById("panel-wave");
     if (!root) return;
     root.innerHTML = "";
-    const tpl = data.checklists[checklistMode];
-    const smartDateStr = getSmartTradeDate(new Date());
-    const todayTpeStr = getTaipeiTodayIso(new Date());
     const brief = window.TW_DAILY_BRIEF || null;
-    const taiexClose = brief?.twii?.price ? `${Number(brief.twii.price).toLocaleString("zh-TW")} (${brief.twii.changePct >= 0 ? "+" : ""}${brief.twii.changePct}%)` : "";
-
-    const importPlaybookInput = el("input", {
-      type: "file", accept: "application/json", hidden: "",
-      onChange: (e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        const r = new FileReader();
-        r.onload = () => {
-          try {
-            const parsed = JSON.parse(String(r.result));
-            playbookState = mergePlaybookStates(playbookState, parsed);
-            savePlaybook("已安全合併還原學習進度與復盤備份");
-            renderAll();
-          } catch (err) {
-            showToast("備份檔 JSON 格式錯誤");
-          }
-        };
-        r.readAsText(f);
-      }
-    });
+    const twiiClose = Number(brief?.twii?.price || 38000);
+    const twiiMa60 = Number(brief?.twii?.ma60 || twiiClose * 0.96);
+    const txAnchor = Number(brief?.radar?.anchorPrice || brief?.anchorClose || twiiClose);
+    const txKeyLine = Number(brief?.keyLine || txAnchor);
 
     root.appendChild(
       el("div", { className: "hero-head" }, [
-        el("div", { className: "signal-head", style: "flex-wrap:wrap;" }, [
-          el("div", null, [
-            el("h1", { textContent: "實戰檢核與交易復盤日誌" }),
-            el("p", { textContent: "依台北時間智慧帶入最近收盤交易日，存檔自動掛鉤當日戰情快照。" })
+        el("h1", { textContent: "艾略特波浪實戰專區" }),
+        el("p", { textContent: "結合費波那契位階試算、4 張作戰地圖與盤中 3 步防雷開關，用結構與失效線取代憑感覺數浪。" })
+      ])
+    );
+
+    // 模組 1：互動式波浪位階與費波那契試算器
+    const p0In = el("input", { type: "text", inputmode: "decimal", id: "wave-p0", value: String(waveState.p0 || ""), placeholder: waveState.mode === "bull" ? "例：36800" : "例：39500" });
+    const p1In = el("input", { type: "text", inputmode: "decimal", id: "wave-p1", value: String(waveState.p1 || ""), placeholder: waveState.mode === "bull" ? "例：38800" : "例：37200" });
+    const p2In = el("input", { type: "text", inputmode: "decimal", id: "wave-p2", value: String(waveState.p2 || ""), placeholder: "選填：實際回檔或反彈點位" });
+    const calcBox = el("div", { id: "wave-calc-results" });
+
+    function updateWaveCalc() {
+      const isBull = waveState.mode === "bull";
+      const p0 = parseFloat(p0In.value);
+      const p1 = parseFloat(p1In.value);
+      const p2 = parseFloat(p2In.value);
+      calcBox.innerHTML = "";
+
+      if (Number.isNaN(p0) || Number.isNaN(p1) || p0 <= 0 || p1 <= 0) {
+        calcBox.appendChild(el("p", { className: "muted-text", style: "margin-top:10px;", textContent: "請輸入有效起點 (P0) 與轉折點 (P1)，或點擊上方範例按鈕自動帶入。" }));
+        return;
+      }
+      if (isBull && p1 <= p0) {
+        calcBox.appendChild(el("div", { className: "wave-alert-danger", textContent: "輸入提醒：多頭模式 1 浪高點 (P1) 必須大於 1 浪起點 (P0)。" }));
+        return;
+      }
+      if (!isBull && p1 >= p0) {
+        calcBox.appendChild(el("div", { className: "wave-alert-danger", textContent: "輸入提醒：空頭模式 A 浪低點 (P1) 必須小於 A 浪起點 (P0)。" }));
+        return;
+      }
+
+      const span = Math.abs(p1 - p0);
+      const r382 = isBull ? p1 - span * 0.382 : p1 + span * 0.382;
+      const r500 = isBull ? p1 - span * 0.5 : p1 + span * 0.5;
+      const r618 = isBull ? p1 - span * 0.618 : p1 + span * 0.618;
+
+      const hasP2 = !Number.isNaN(p2) && p2 > 0;
+      const actualRatio = hasP2 ? ((isBull ? (p1 - p2) : (p2 - p1)) / span) * 100 : null;
+      const isInvalid = hasP2 && (isBull ? p2 <= p0 : p2 >= p0);
+      const baseP2 = hasP2 ? p2 : r500;
+
+      const t1000 = isBull ? baseP2 + span * 1.0 : baseP2 - span * 1.0;
+      const t1618 = isBull ? baseP2 + span * 1.618 : baseP2 - span * 1.618;
+      const t2618 = isBull ? baseP2 + span * 2.618 : baseP2 - span * 2.618;
+
+      const retBadge = hasP2
+        ? (isInvalid
+            ? `實測 ${actualRatio.toFixed(1)}%（已破位失效）`
+            : actualRatio >= 38.2 && actualRatio <= 61.8
+              ? `實測 ${actualRatio.toFixed(1)}%（落於黃金健康區）`
+              : `實測 ${actualRatio.toFixed(1)}%`)
+        : "未填 P2（延伸以 0.500 基準試算）";
+
+      calcBox.appendChild(
+        el("div", { className: "grid-3", style: "margin-top:14px; margin-bottom:0;" }, [
+          el("div", { className: "kpi-card" }, [
+            el("div", { className: "kpi-label", textContent: isBull ? "1. 2 浪回檔黃金檢核區" : "1. B 浪反彈黃金檢核區" }),
+            el("div", { className: "kpi-sub num", style: "margin-top:4px;", textContent: `0.382：${Math.round(r382).toLocaleString("zh-TW")}` }),
+            el("div", { className: "kpi-sub num", textContent: `0.500：${Math.round(r500).toLocaleString("zh-TW")}` }),
+            el("div", { className: "kpi-sub num", textContent: `0.618：${Math.round(r618).toLocaleString("zh-TW")}` }),
+            el("div", { className: "kpi-sub num", style: "color:var(--accent);font-weight:600;", textContent: retBadge })
+          ]),
+          el("div", { className: "kpi-card" }, [
+            el("div", { className: "kpi-label", textContent: isBull ? "2. 第 3 浪延伸目標滿足位" : "2. C 浪下跌延伸目標位" }),
+            el("div", { className: "kpi-sub num", style: "margin-top:4px;", textContent: `1.000 等幅：${Math.round(t1000).toLocaleString("zh-TW")}` }),
+            el("div", { className: "kpi-sub num text-bull", style: "font-weight:700;", textContent: `1.618 標準：${Math.round(t1618).toLocaleString("zh-TW")}` }),
+            el("div", { className: "kpi-sub num", textContent: `2.618 強勢：${Math.round(t2618).toLocaleString("zh-TW")}` }),
+            el("div", { className: "kpi-sub num", textContent: `計算起點：${Math.round(baseP2).toLocaleString("zh-TW")}` })
+          ]),
+          el("div", { className: "kpi-card" }, [
+            el("div", { className: "kpi-label", textContent: "3. 波浪鐵律與結構失效線" }),
+            el("div", { className: "kpi-val num text-bull", textContent: Math.round(p0).toLocaleString("zh-TW") + " 點" }),
+            el("div", { className: "kpi-sub", textContent: isBull ? `2 浪不可跌破 1 浪起點；第 4 浪低點不可重疊 1 浪高點 (${Math.round(p1).toLocaleString("zh-TW")})。` : `B 浪反彈不可站上 A 浪起點 (${Math.round(p0).toLocaleString("zh-TW")})。` })
+          ])
+        ])
+      );
+
+      if (isInvalid) {
+        calcBox.appendChild(
+          el("div", { className: "wave-alert-danger", id: "wave-invalid-alert" }, [
+            textContentNode(isBull ? "結構失效：2 浪跌破 1 浪起點，停止硬扛" : "修正假設失效：B 浪反彈突破 A 浪起點，停止看空硬扛")
+          ])
+        );
+      }
+    }
+    function textContentNode(t) { return document.createTextNode(t); }
+
+    [p0In, p1In, p2In].forEach((inp) => {
+      inp.addEventListener("input", () => {
+        waveState.p0 = p0In.value;
+        waveState.p1 = p1In.value;
+        waveState.p2 = p2In.value;
+        saveWaveState(waveState);
+        updateWaveCalc();
+      });
+    });
+
+    root.appendChild(
+      el("div", { className: "wave-section-card" }, [
+        el("div", { className: "wave-mode-bar" }, [
+          el("div", { className: "lesson-actions" }, [
+            el("button", {
+              className: "btn sm " + (waveState.mode === "bull" ? "" : "ghost"), id: "wave-mode-bull", type: "button", textContent: "多頭推動（1→2→3 浪）",
+              onClick: () => { waveState.mode = "bull"; saveWaveState(waveState); renderWaveHub(); }
+            }),
+            el("button", {
+              className: "btn sm " + (waveState.mode === "bear" ? "" : "ghost"), id: "wave-mode-bear", type: "button", textContent: "空頭修正（A→B→C 浪）",
+              onClick: () => { waveState.mode = "bear"; saveWaveState(waveState); renderWaveHub(); }
+            })
           ]),
           el("div", { className: "lesson-actions" }, [
             el("button", {
-              className: "btn ghost sm", type: "button", "data-sync-action": "sync-cloud",
-              disabled: (isSyncingCloud || isAuthenticating) ? "" : null,
-              textContent: isSyncingCloud ? "同步中..." : (currentUser ? "立即同步雲端" : "登入同步雲端")
-            }),
-            el("button", {
-              className: "btn ghost sm", type: "button", textContent: "匯出備份 JSON",
+              className: "btn ghost sm", id: "wave-btn-sample-twii", type: "button", textContent: "帶入今日大盤基準範例",
               onClick: () => {
-                const blob = new Blob([JSON.stringify(playbookState, null, 2)], { type: "application/json" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "tw-stock-playbook-backup-" + todayTpeStr + ".json";
-                a.click();
-                URL.revokeObjectURL(url);
-                showToast("已下載 JSON 備份");
+                const sups = Array.isArray(brief?.supports) ? brief.supports.map(Number).filter((n) => Number.isFinite(n) && n < twiiClose * 0.985) : [];
+                const lowCand = sups.length ? sups[Math.max(0, sups.length - 2)] : Math.round(twiiClose * 0.95);
+                if (waveState.mode === "bull") {
+                  const p0Val = Math.min(lowCand, Math.round(twiiClose * 0.96));
+                  const p1Val = Math.round(twiiClose);
+                  const p2Val = Math.round(p0Val + (p1Val - p0Val) * 0.5);
+                  waveState.p0 = String(p0Val);
+                  waveState.p1 = String(p1Val);
+                  waveState.p2 = String(p2Val);
+                } else {
+                  const p0Val = Math.max(Math.round(twiiMa60), Math.round(twiiClose * 1.06));
+                  const p1Val = Math.min(lowCand, Math.round(twiiClose * 0.96));
+                  waveState.p0 = String(p0Val);
+                  waveState.p1 = String(p1Val);
+                  waveState.p2 = String(Math.round(twiiClose));
+                }
+                saveWaveState(waveState);
+                renderWaveHub();
+                showToast("已帶入今日大盤基準範例");
               }
             }),
-            el("label", { className: "btn ghost sm" }, ["匯入備份", importPlaybookInput])
+            el("button", {
+              className: "btn ghost sm", id: "wave-btn-sample-tx", type: "button", textContent: "帶入台指期範例",
+              onClick: () => {
+                if (waveState.mode === "bull") {
+                  waveState.p0 = String(Math.round(txAnchor * 0.96));
+                  waveState.p1 = String(Math.round(txAnchor * 1.01));
+                  waveState.p2 = String(Math.round(txKeyLine));
+                } else {
+                  waveState.p0 = String(Math.round(txAnchor * 1.05));
+                  waveState.p1 = String(Math.round(txAnchor * 0.97));
+                  waveState.p2 = String(Math.round(txAnchor));
+                }
+                saveWaveState(waveState);
+                renderWaveHub();
+                showToast("已帶入台指期範例");
+              }
+            }),
+            el("button", {
+              className: "btn ghost sm", id: "wave-btn-reset", type: "button", textContent: "清空重設",
+              onClick: () => {
+                waveState.p0 = ""; waveState.p1 = ""; waveState.p2 = "";
+                saveWaveState(waveState);
+                renderWaveHub();
+              }
+            })
           ])
+        ]),
+        el("div", { className: "grid-3", style: "margin-bottom:0;" }, [
+          el("div", { className: "field" }, [el("label", { for: "wave-p0", textContent: waveState.mode === "bull" ? "1 浪起點 (P0)" : "A 浪起點 (P0)" }), p0In]),
+          el("div", { className: "field" }, [el("label", { for: "wave-p1", textContent: waveState.mode === "bull" ? "1 浪高點 (P1)" : "A 浪低點 (P1)" }), p1In]),
+          el("div", { className: "field" }, [el("label", { for: "wave-p2", textContent: waveState.mode === "bull" ? "2 浪回檔低點 (P2，選填)" : "B 浪反彈高點 (P2，選填)" }), p2In])
+        ]),
+        calcBox
+      ])
+    );
+    updateWaveCalc();
+
+    // 模組 2：4 張互動式無障礙 SVG 波浪作戰地圖
+    const curMap = WAVE_MAPS[activeWaveMapIdx] || WAVE_MAPS[0];
+    const svgWrap = el("div", { className: "wave-svg-box" });
+    svgWrap.innerHTML = curMap.svg;
+
+    const hierarchyTable = activeWaveMapIdx === 0
+      ? el("div", { className: "table-wrap", style: "margin-top:10px;" }, [
+          el("table", null, [
+            el("thead", null, [el("tr", null, ["層級", "推動浪 (Impulse)", "修正浪 (Corrective)", "循環合計"].map((h) => el("th", { textContent: h })))]),
+            el("tbody", null, [
+              el("tr", null, [el("td", { textContent: "基本循環" }), el("td", { className: "num", textContent: "5 浪 (1-2-3-4-5)" }), el("td", { className: "num", textContent: "3 浪 (A-B-C)" }), el("td", { className: "num", style: "font-weight:700;", textContent: "8 浪" })]),
+              el("tr", null, [el("td", { textContent: "細分一階" }), el("td", { className: "num", textContent: "21 浪 (5+3+5+3+5)" }), el("td", { className: "num", textContent: "13 浪 (5+3+5)" }), el("td", { className: "num", style: "font-weight:700;", textContent: "34 浪" })])
+            ])
+          ])
+        ])
+      : null;
+
+    root.appendChild(
+      el("div", { className: "wave-section-card" }, [
+        el("h2", { style: "margin:0 0 10px;", textContent: "波浪實戰作戰地圖（4 張圖解）" }),
+        el("div", { className: "slide-segmented", role: "tablist", "aria-label": "波浪作戰地圖切換" },
+          WAVE_MAPS.map((m, idx) =>
+            el("button", {
+              type: "button", role: "tab", "aria-selected": idx === activeWaveMapIdx ? "true" : "false",
+              className: "slide-tab" + (idx === activeWaveMapIdx ? " active" : ""),
+              textContent: m.tabLabel,
+              onClick: () => { activeWaveMapIdx = idx; renderWaveHub(); }
+            })
+          )
+        ),
+        el("h3", { style: "margin:14px 0 6px;", textContent: curMap.title }),
+        el("p", { className: "muted-text", textContent: curMap.desc }),
+        svgWrap,
+        hierarchyTable
+      ])
+    );
+
+    // 模組 3：盤中防雷 3 步免打字速查 ＋ 新手 3 大坑 ＋ FAQ 5 問
+    const checkLabels = [
+      "(1) 已用大週期（日 K／週 K）定格局，不逆大推動浪硬扛",
+      "(2) 已檢查非 B 浪量縮弱反彈假突破",
+      "(3) 已白紙黑字設定結構失效認錯防守線"
+    ];
+    const allReady = waveState.checks.every(Boolean);
+
+    const pitfalls = [
+      { title: "坑 1：把 5-3-5 當唯一修正長相", desc: "實際盤面常出現平台形 (3-3-5) 與三角收斂，遇到震盪盤別強行套單一劇本。" },
+      { title: "坑 2：死盯單一小週期 5 分 K", desc: "小週期雜訊極多，未對齊日／週線大方向就硬數 1-5 浪，最容易被雙面掃損。" },
+      { title: "坑 3：把波浪拿來算命而非設失效線", desc: "波浪的真正價值是「定義看錯點（2 浪不破 1 浪底）」與衡量 2:1 以上盈虧比。" }
+    ];
+
+    const faqs = [
+      { q: "Q1：下跌趨勢也能數浪嗎？", a: "可以。下跌主趨勢常以 A-B-C 修正結構（或 5 浪推動向下）展開，空頭模式可直接在上方試算器測算 B 浪壓力與 C 浪目標。" },
+      { q: "Q2：盤面走得不像標準 5+3 怎麼辦？", a: "數不清楚就代表處於複雜修正浪或高檔箱型震盪（例如平台形／三角形），此時應縮手觀望或改依早報關鍵線與均線操作，絕不硬數。" },
+      { q: "Q3：波浪要怎麼搭配多週期使用？", a: "核心倉位看週線／日線確認是否處於第 2 浪回測或第 3 浪主升；衛星短單則等日線方向明確後，在 60 分 K 止跌點切入。" },
+      { q: "Q4：A 浪一定剛好是 5 小浪嗎？", a: "不一定。鋸齒形修正 (5-3-5) 的 A 浪為 5 小浪，但平台形修正 (3-3-5) 的 A 浪只有 3 小浪，因此不能看到 3 小浪就斷言下跌結束。" },
+      { q: "Q5：數完波浪就能直接進場下單嗎？", a: "不行。波浪只定位「結構與空間」，進場前仍須對照戰情頁的近身雷達位階與風控頁的最大可承受虧損（1% 至 2%）計算張數。" }
+    ];
+
+    root.appendChild(
+      el("div", { className: "grid-2" }, [
+        el("div", { className: "wave-section-card", style: "margin-bottom:0;" }, [
+          el("div", { className: "stage-head" }, [
+            el("h2", { style: "margin:0;", textContent: "盤中防雷 3 步免打字速查" }),
+            allReady
+              ? el("span", { className: "tag tone-green", id: "wave-ready-badge", textContent: "紀律就緒" })
+              : el("button", { className: "btn ghost sm", id: "wave-check-reset", type: "button", textContent: "重設開關", onClick: () => { waveState.checks = [false, false, false]; saveWaveState(waveState); renderWaveHub(); } })
+          ]),
+          ...checkLabels.map((lbl, idx) =>
+            el("label", { className: "wave-check-row" }, [
+              el("input", {
+                type: "checkbox", checked: waveState.checks[idx] ? "" : null,
+                onChange: (e) => { waveState.checks[idx] = e.target.checked; saveWaveState(waveState); renderWaveHub(); }
+              }),
+              el("span", { textContent: lbl })
+            ])
+          ),
+          allReady
+            ? el("div", { className: "wave-alert-ok", textContent: "三項檢核全數完成，可依計畫與 2:1 盈虧比執行交易。" })
+            : el("p", { className: "muted-text", style: "margin-top:8px;", textContent: "完成三項點選核對後再下單，避免盤中衝動追高。" })
+        ]),
+        el("div", { className: "wave-section-card", style: "margin-bottom:0;" }, [
+          el("h2", { style: "margin:0 0 10px;", textContent: "新手數浪 3 大坑" }),
+          ...pitfalls.map((pf) =>
+            el("div", { className: "mini-concept-card", style: "margin-bottom:8px;" }, [
+              el("strong", { textContent: pf.title }),
+              el("p", { textContent: pf.desc })
+            ])
+          )
         ])
       ])
     );
 
     root.appendChild(
-      el("div", { className: "lesson-actions", style: "margin-bottom:14px;" }, [
-        el("button", { className: "btn " + (checklistMode === "weeklyCore" ? "" : "ghost"), type: "button", textContent: "每週核心倉位復盤", onClick: () => { checklistMode = "weeklyCore"; renderChecklist(); } }),
-        el("button", { className: "btn " + (checklistMode === "dailySatellite" ? "" : "ghost"), type: "button", textContent: "每日衛星盤後檢核", onClick: () => { checklistMode = "dailySatellite"; renderChecklist(); } })
-      ])
-    );
-
-    const dateIn = el("input", { type: "date", id: "review-date-input", value: smartDateStr });
-    const closeIn = el("input", { type: "text", id: "review-close-input", value: taiexClose, placeholder: "例：38,267.23 (+3.80%)" });
-    const scenSel = el("select", { id: "review-scenario-select" }, [
-      el("option", { value: "區間震盪觀察", textContent: "區間震盪觀察" }),
-      el("option", { value: "偏多順勢推進", textContent: "偏多順勢推進" }),
-      el("option", { value: "跌破防線減碼", textContent: "跌破防線減碼" })
-    ]);
-    const planIn = el("input", { type: "text", id: "review-plan-input", placeholder: "例：跌破今日結構失效防守線即減碼／止損，盈虧比 >= 2:1" });
-    const noteIn = el("textarea", { rows: "3", id: "review-note-input", placeholder: "必填（至少 5 字）或於上方至少勾選一項紀律檢核項目..." });
-    const checks = tpl.items.map((txt) => ({ txt, cb: el("input", { type: "checkbox" }) }));
-    const trapNames = ["逆大週期", "追假突破", "未守失效線", "倉位過重"];
-    const trapCbs = trapNames.map((t) => ({ name: t, cb: el("input", { type: "checkbox" }) }));
-    const errBox = el("div", { className: "inline-error", id: "review-error-box", hidden: "" });
-
-    root.appendChild(
-      el("div", { className: "card" }, [
-        el("h2", { textContent: tpl.title }),
-        el("p", { className: "muted-text", style: "margin-bottom:12px;", textContent: tpl.subtitle }),
-        el("div", { className: "grid-3", style: "margin-bottom:12px;" }, [
-          el("div", { className: "field" }, [
-            el("label", { for: "review-date-input", textContent: "復盤交易日（智慧預設）" }),
-            dateIn,
-            el("div", { className: "lesson-actions", style: "margin-top:6px;" }, [
-              el("button", { className: "btn ghost sm", type: "button", textContent: "今日", onClick: () => { dateIn.value = todayTpeStr; } }),
-              el("button", { className: "btn ghost sm", type: "button", textContent: "最近收盤日", onClick: () => { dateIn.value = smartDateStr; } })
-            ])
-          ]),
-          el("div", { className: "field" }, [el("label", { for: "review-close-input", textContent: "加權指數收盤" }), closeIn]),
-          el("div", { className: "field" }, [el("label", { for: "review-scenario-select", textContent: "執行劇本" }), scenSel])
+      el("div", { className: "wave-section-card" }, [
+        el("div", { className: "stage-head" }, [
+          el("h2", { style: "margin:0;", textContent: "波浪實戰常見 FAQ（5 問）" }),
+          el("button", {
+            className: "btn ghost sm", id: "wave-jump-curriculum", type: "button", textContent: "前往課綱：艾略特波浪實戰 (2-6)",
+            onClick: () => { showLessonModalId = "2-6"; lessonSlideIndex = 0; showRubric = false; switchTab("curriculum"); renderCurriculum(); }
+          })
         ]),
-        el("div", { className: "field", style: "margin-bottom:12px;" }, [
-          el("label", { for: "review-plan-input", textContent: checklistMode === "weeklyCore" ? "核心減碼防線與槓桿界線" : "衛星進場條件、止損點與盈虧比" }),
-          planIn
-        ]),
-        el("div", { className: "check-items" }, checks.map((c) => el("label", { className: "check-item" }, [c.cb, el("span", { textContent: c.txt })]))),
-        el("div", { className: "field", style: "margin-bottom:8px;" }, [el("label", { textContent: "紀律踩坑標籤（選填）" })]),
-        el("div", { className: "trap-pills" }, trapCbs.map((t) => el("label", { className: "trap-pill-label" }, [t.cb, el("span", { textContent: t.name })]))),
-        el("div", { className: "field", style: "margin-bottom:12px;" }, [el("label", { for: "review-note-input", textContent: "復盤結論與紀律自評（至少 5 字或勾選檢核項目）" }), noteIn]),
-        errBox,
-        el("button", {
-          className: "btn",
-          id: "btn-save-review",
-          type: "button",
-          style: "margin-top:8px;",
-          textContent: "儲存本次復盤紀錄",
-          onClick: () => {
-            const noteVal = noteIn.value.trim();
-            const checkedCount = checks.filter((c) => c.cb.checked).length;
-            if (noteVal.length < 5 && checkedCount === 0) {
-              errBox.hidden = false;
-              errBox.textContent = "請輸入至少 5 字復盤結論，或至少勾選一項紀律檢核項目再儲存。";
-              noteIn.focus();
-              return;
-            }
-            errBox.hidden = true;
-            const dims = brief?.fourDimensions || {};
-            const dimSnap = ["macro", "valuation", "chips", "technical"].map((k) => dims[k]?.label || "").filter(Boolean).join(" / ");
-            playbookState.reviewLogs.unshift({
-              id: Date.now(),
-              mode: checklistMode === "weeklyCore" ? "每週核心復盤" : "每日衛星盤後",
-              date: dateIn.value || smartDateStr,
-              indexClose: closeIn.value.trim() || taiexClose || "未填寫",
-              scenario: scenSel.value,
-              plan: planIn.value.trim(),
-              checkedCount,
-              totalCount: checks.length,
-              traps: trapCbs.filter((t) => t.cb.checked).map((t) => t.name),
-              note: noteVal,
-              snapshot: {
-                marketAsOfDate: brief?.meta?.marketAsOfDate || "",
-                closePrice: brief?.twii?.price || null,
-                fourDimSummary: dimSnap
-              }
-            });
-            savePlaybook("已儲存復盤紀錄（含戰情快照）");
-            renderChecklist();
-          }
-        })
-      ])
-    );
-
-    const histCard = el("div", { className: "card" }, [
-      el("h2", { textContent: "歷史復盤紀錄（" + playbookState.reviewLogs.length + " 筆）" })
-    ]);
-    if (!playbookState.reviewLogs.length) {
-      histCard.appendChild(el("p", { className: "muted-text", textContent: "尚無紀錄，完成上方檢核後儲存即可累積跨裝置復盤日誌。" }));
-    } else {
-      playbookState.reviewLogs.forEach((log) => {
-        histCard.appendChild(
-          el("div", { className: "log-entry" }, [
-            el("div", { className: "signal-head" }, [
-              el("strong", { className: "num", textContent: `[${log.mode}] ${log.date} ｜ 指數：${log.indexClose}` }),
-              el("div", { className: "lesson-actions" }, [
-                el("span", { className: "tag tone-blue num", textContent: `完成 ${log.checkedCount}/${log.totalCount}` }),
-                el("button", { className: "btn danger sm", type: "button", textContent: "刪除", onClick: () => { playbookState.reviewLogs = playbookState.reviewLogs.filter((x) => x.id !== log.id); savePlaybook("已刪除紀錄"); renderChecklist(); } })
-              ])
-            ]),
-            el("p", { className: "muted-text", textContent: "劇本：" + log.scenario + (log.plan ? " ｜ 防線：" + log.plan : "") }),
-            log.traps?.length ? el("p", { className: "text-bull", style: "margin:4px 0 0; font-size:13px;", textContent: "踩坑標籤：" + log.traps.join("、") }) : null,
-            log.snapshot?.marketAsOfDate ? el("p", { className: "muted-text num", style: "margin:4px 0 0; font-size:13px;", textContent: `快照：基準日 ${log.snapshot.marketAsOfDate} · ${log.snapshot.fourDimSummary}` }) : null,
-            log.note ? el("p", { style: "margin:6px 0 0;", textContent: log.note }) : null
+        el("div", { className: "wave-faq-list" }, faqs.map((f) =>
+          el("details", { className: "wave-faq-item" }, [
+            el("summary", { textContent: f.q }),
+            el("p", { textContent: f.a })
           ])
-        );
-      });
-    }
-    root.appendChild(histCard);
+        )),
+        el("p", { className: "muted-text", style: "margin-top:12px;", textContent: "說明：本波浪工具僅供個人結構規劃與交易紀律練習，不構成任何投資買賣建議；所有操作請嚴格配合個人風控紅線。" })
+      ])
+    );
   }
+
   const LESSON_DIAGRAMS = {
   "merrill_clock": "<svg viewBox=\"0 0 560 220\" role=\"img\" aria-label=\"美林投資時鐘四象限：復甦買股、過熱原物料、停滯抱現金、衰退買長債\"><rect x=\"10\" y=\"10\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--good)\" stroke-width=\"1.5\"/><text x=\"26\" y=\"40\" fill=\"var(--good)\" font-size=\"15\" font-weight=\"700\">1. 復甦期（成長↑ 通膨↓）</text><text x=\"26\" y=\"66\" fill=\"var(--fg)\" font-size=\"13\">首選：0050 ／ 正二順風布局</text><text x=\"26\" y=\"86\" fill=\"var(--fg2)\" font-size=\"12\">企業獲利修復，估值擴張空間大</text><rect x=\"290\" y=\"10\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--accent)\" stroke-width=\"2\"/><text x=\"306\" y=\"40\" fill=\"var(--accent)\" font-size=\"15\" font-weight=\"700\">2. 過熱期（成長↑ 通膨↑）★ 目前</text><text x=\"306\" y=\"66\" fill=\"var(--fg)\" font-size=\"13\">首選：原物料 ／ 股市波動放大</text><text x=\"306\" y=\"86\" fill=\"var(--fg2)\" font-size=\"12\">過熱後段禁追正二，嚴守週線</text><rect x=\"290\" y=\"118\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--bad)\" stroke-width=\"1.5\"/><text x=\"306\" y=\"148\" fill=\"var(--bad)\" font-size=\"15\" font-weight=\"700\">3. 停滯通膨（成長↓ 通膨↑）</text><text x=\"306\" y=\"174\" fill=\"var(--fg)\" font-size=\"13\">首選：現金為王、大幅降槓桿</text><text x=\"306\" y=\"194\" fill=\"var(--fg2)\" font-size=\"12\">股債雙殺風險高，保留防守銀彈</text><rect x=\"10\" y=\"118\" width=\"260\" height=\"92\" rx=\"10\" fill=\"var(--sunk)\" stroke=\"var(--line)\" stroke-width=\"1.5\"/><text x=\"26\" y=\"148\" fill=\"var(--fg)\" font-size=\"15\" font-weight=\"700\">4. 衰退期（成長↓ 通膨↓）</text><text x=\"26\" y=\"174\" fill=\"var(--fg)\" font-size=\"13\">首選：長天期公債、等股市落底</text><text x=\"26\" y=\"194\" fill=\"var(--fg2)\" font-size=\"12\">降息循環啟動，維持率清洗後接回</text></svg>",
     "candlestick_sr": "<svg viewBox=\"0 0 560 210\" role=\"img\" aria-label=\"K線結構與支撐壓力區間圖解：上緣壓力帶、中軸觀望區、下緣支撐帶\"><rect x=\"20\" y=\"22\" width=\"520\" height=\"34\" rx=\"6\" fill=\"rgba(217,83,79,0.14)\" stroke=\"var(--bad)\" stroke-dasharray=\"4 3\"/><text x=\"34\" y=\"44\" fill=\"var(--bad)\" font-size=\"13\" font-weight=\"700\">上緣壓力帶（前波高點與高檔長黑／長上影賣壓區）</text><rect x=\"20\" y=\"88\" width=\"520\" height=\"34\" rx=\"6\" fill=\"none\" stroke=\"var(--line)\" stroke-dasharray=\"3 3\"/><text x=\"34\" y=\"110\" fill=\"var(--fg2)\" font-size=\"13\">箱體中軸（半空中，離支撐遠、離壓力近，盈虧比差 → 觀望）</text><rect x=\"20\" y=\"152\" width=\"520\" height=\"38\" rx=\"6\" fill=\"rgba(60,179,113,0.14)\" stroke=\"var(--good)\" stroke-dasharray=\"4 3\"/><text x=\"34\" y=\"176\" fill=\"var(--good)\" font-size=\"13\" font-weight=\"700\">下緣支撐帶（止跌收腳切入，帶量跌破則結構失效止損）</text></svg>",
@@ -1771,7 +2028,7 @@
     renderOverview();
     renderAssets();
     renderCurriculum();
-    renderChecklist();
+    renderWaveHub();
   }
 
   function setupEvents() {

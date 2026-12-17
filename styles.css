@@ -1952,3 +1952,263 @@ main.main,
     font-size: 13px;
   }
 }
+
+/* ================= PR #7：橫向指數帶、位階速掃帶與波浪專區 ================= */
+.tw-ticker-shell {
+  margin-bottom: 14px;
+}
+
+.tw-ticker-hint {
+  display: none;
+  font-size: 13px;
+  color: var(--fg3);
+  margin-bottom: 6px;
+}
+
+.tw-ticker-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.tw-ticker-cell {
+  padding: 12px 14px;
+  border-right: 1px solid var(--line2);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tw-ticker-cell:last-child {
+  border-right: none;
+}
+
+.tw-ticker-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.tw-ticker-code {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.tw-ticker-name {
+  font-size: 13px;
+  color: var(--fg2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tw-ticker-val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tw-ticker-val {
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.tw-ticker-chg {
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tw-ticker-sub {
+  font-size: 13px;
+  color: var(--fg3);
+  font-variant-numeric: tabular-nums;
+}
+
+.key-levels-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.key-level-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-size: 13.5px;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  transition: border-color 150ms var(--ease), background 150ms var(--ease);
+}
+
+.key-level-pill:hover,
+.key-level-pill.is-active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.key-level-pill.is-danger strong {
+  color: var(--bull);
+}
+
+.key-level-pill.is-good strong {
+  color: var(--bear);
+}
+
+/* 波浪專區 */
+.wave-section-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+
+.wave-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.wave-alert-danger {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--bull-bg);
+  border-left: 4px solid var(--bull);
+  border-radius: var(--r-sm);
+  color: var(--bull);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.wave-alert-ok {
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: var(--bear-bg);
+  border-left: 4px solid var(--bear);
+  border-radius: var(--r-sm);
+  color: var(--bear);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.wave-svg-box {
+  background: var(--bg);
+  border-radius: var(--r-md);
+  padding: 12px;
+  margin: 12px 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.wave-svg-box svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.wave-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 12px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.wave-check-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.wave-faq-item {
+  border-bottom: 1px solid var(--line2);
+  padding: 4px 0;
+}
+
+.wave-faq-item summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--fg);
+  padding: 6px 0;
+}
+
+.wave-faq-item p {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  color: var(--fg2);
+  line-height: 1.6;
+}
+
+@media (max-width: 767px) {
+  .tw-ticker-hint {
+    display: block;
+  }
+  .tw-ticker-strip {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    background:
+      linear-gradient(to right, var(--surface) 30%, rgba(0, 0, 0, 0)),
+      linear-gradient(to right, rgba(0, 0, 0, 0), var(--surface) 70%) 100% 0;
+    background-color: var(--surface);
+    background-repeat: no-repeat;
+    background-size: 24px 100%, 24px 100%;
+    background-attachment: local, local;
+  }
+  .tw-ticker-cell {
+    flex: 0 0 176px;
+    scroll-snap-align: start;
+  }
+  .tw-ticker-val {
+    font-size: 1.15rem;
+    white-space: nowrap;
+  }
+  .key-levels-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .key-level-pill {
+    flex: none;
+  }
+  .wave-section-card {
+    padding: 14px;
+  }
+}

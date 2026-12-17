@@ -14,7 +14,7 @@
       if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="./styles.css?v=20261217-v2.1">
+  <link rel="stylesheet" href="./styles.css?v=20261217-v2.2">
 </head>
 <body>
   <a class="skip-link" href="#main-content">跳至主內容</a>
@@ -32,7 +32,7 @@
       <nav class="tabs desktop-tabs" aria-label="主要工作區導覽">
         <button class="tab-btn active" data-tab="overview" type="button">戰情</button>
         <button class="tab-btn" data-tab="assets" type="button">風控</button>
-        <button class="tab-btn" data-tab="checklist" type="button">復盤</button>
+        <button class="tab-btn" data-tab="wave" type="button">波浪</button>
         <button class="tab-btn" data-tab="curriculum" type="button">課綱</button>
       </nav>
 
@@ -66,7 +66,7 @@
   <main class="wrap main" id="main-content">
     <section id="panel-overview" class="panel active" aria-label="戰情總覽"></section>
     <section id="panel-assets" class="panel" aria-label="資產風控"></section>
-    <section id="panel-checklist" class="panel" aria-label="交易復盤"></section>
+    <section id="panel-wave" class="panel" aria-label="波浪專區"></section>
     <section id="panel-curriculum" class="panel" aria-label="系統課綱"></section>
   </main>
 
@@ -79,9 +79,8 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z"/></svg>
       <span>風控</span>
     </button>
-    <button class="mobile-tab-btn" data-tab="checklist" type="button" aria-label="復盤">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-      <span>復盤</span>
+    <button class="mobile-tab-btn" data-tab="wave" type="button" aria-label="波浪">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 16c2-5 4-8 6-8s3 6 5 6 3-9 5-9 3 4 4 7"/></svg><span>波浪</span>
     </button>
     <button class="mobile-tab-btn" data-tab="curriculum" type="button" aria-label="課綱">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
@@ -109,10 +108,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="./firebase-config.js?v=20261217-v2.1"></script>
-  <script src="./sheet-parser.js?v=20261217-v2.1"></script>
-  <script src="./daily-brief.js?v=20261217-v2.1"></script>
-  <script src="./content.js?v=20261217-v2.1"></script>
-  <script src="./app.js?v=20261217-v2.1"></script>
+  <script src="./firebase-config.js?v=20261217-v2.2"></script>
+  <script src="./sheet-parser.js?v=20261217-v2.2"></script>
+  <script src="./daily-brief.js?v=20261217-v2.2"></script>
+  <script src="./content.js?v=20261217-v2.2"></script>
+  <script src="./app.js?v=20261217-v2.2"></script>
 </body>
 </html>
