@@ -24,8 +24,6 @@
   let lessonSlideIndex = 0;
   let expandedChapterId = null;
   let selectedRadarPrice = null;
-  let radarRangeScope = "near";
-  let radarSimPrice = null;
 
   // Local-First 風控試算與真實持倉壓測狀態
   let stressMarketPct = -10;
@@ -768,248 +766,66 @@
       setSyncLabel("本機模式");
     }
   }
-  function spreadTrackLabels(items, minGap, minX, maxX) {
-    if (!items.length) return;
-    items.sort((a, b) => a.ax - b.ax);
-    const effGap = items.length > 1 ? Math.min(minGap, Math.floor((maxX - minX) / Math.max(1, items.length - 1))) : minGap;
-    items.forEach((it) => { it.lx = Math.max(minX, Math.min(maxX, it.ax)); });
-    for (let iter = 0; iter < 28; iter++) {
-      for (let i = 0; i < items.length - 1; i++) {
-        const gap = items[i + 1].lx - items[i].lx;
-        if (gap < effGap) {
-          const push = (effGap - gap) * 0.5;
-          items[i].lx -= push;
-          items[i + 1].lx += push;
-        }
-      }
-      items.forEach((it) => { it.lx = Math.max(minX, Math.min(maxX, it.lx)); });
-    }
-    for (let i = 1; i < items.length; i++) {
-      if (items[i].lx < items[i - 1].lx + effGap) items[i].lx = items[i - 1].lx + effGap;
-    }
-    if (items[items.length - 1].lx > maxX) {
-      items[items.length - 1].lx = maxX;
-      for (let i = items.length - 2; i >= 0; i--) {
-        if (items[i].lx > items[i + 1].lx - effGap) items[i].lx = Math.max(minX, items[i + 1].lx - effGap);
-      }
-    }
-  }
+  function buildPriceLadderSvg(brief, nearLevels) {
+    const levels = nearLevels || [];
+    const sups = levels.filter((l) => l.type === "support").slice(-4).map((l) => l.price);
+    const ress = levels.filter((l) => l.type === "resistance").slice(0, 4).map((l) => l.price);
+    const keyLine = Number(brief.keyLine || 0);
+    const anchor = Number(brief.radar?.anchorPrice || brief.anchorClose || keyLine);
+    const allVals = [...sups, ...ress, keyLine, anchor].filter((n) => n > 0);
+    if (!allVals.length) return null;
 
-  function buildRangeChartSvg(cfg) {
-    const validNodes = (cfg.levels || [])
-      .filter((l) => Number.isFinite(Number(l.price)) && Number(l.price) > 0)
-      .slice()
-      .sort((a, b) => Number(a.price) - Number(b.price));
-    const anchor = Number.isFinite(Number(cfg.anchorPrice)) && Number(cfg.anchorPrice) > 0 ? Number(cfg.anchorPrice) : (validNodes[0]?.price || 0);
-    const curPrice = Number.isFinite(Number(cfg.simPrice)) && Number(cfg.simPrice) > 0 ? Number(cfg.simPrice) : anchor;
-    const isSimActive = Number.isFinite(Number(cfg.simPrice)) && Number(cfg.simPrice) > 0 && Math.abs(Number(cfg.simPrice) - anchor) >= 0.5;
-    const invPrice = Number(cfg.invPrice || 0);
-    const watchLow = Number(cfg.watchLow || 0);
-    const watchHigh = Number(cfg.watchHigh || 0);
-    const firstTargetUp = Number(cfg.firstTargetUp || 0);
-
-    const bounds = [
-      ...validNodes.map((l) => Number(l.price)),
-      anchor,
-      curPrice,
-      invPrice,
-      watchLow,
-      watchHigh,
-      cfg.scope === "near" ? firstTargetUp : 0
-    ].filter((n) => Number.isFinite(n) && n > 0);
+    const rawMin = Math.min(...allVals);
+    const rawMax = Math.max(...allVals);
+    const span = Math.max(200, rawMax - rawMin);
+    const minV = rawMin - span * 0.1;
+    const maxV = rawMax + span * 0.1;
+    const mapX = (v) => 36 + ((v - minV) / (maxV - minV)) * 608;
 
     const svg = svgEl("svg", {
-      class: "range-svg",
-      viewBox: "0 0 680 268",
+      class: "ladder-svg",
+      viewBox: "0 0 680 128",
       role: "img",
-      "aria-label": `台指期比例關鍵價位區間圖（${cfg.scope === "all" ? "全局波段含遠期" : "近身區間正負5%"}，基準現價 ${Math.round(curPrice).toLocaleString("zh-TW")} 點）`
+      "aria-label": "台指期近身價位雷達尺（正負 5% 區間）"
+    });
+    svg.appendChild(svgEl("line", { x1: 30, y1: 64, x2: 650, y2: 64, stroke: "var(--line)", "stroke-width": 2 }));
+
+    const nearSup = sups.length ? sups[sups.length - 1] : rawMin;
+    const nearRes = ress.length ? ress[0] : rawMax;
+    const zx1 = mapX(nearSup);
+    const zx2 = mapX(nearRes);
+    svg.appendChild(svgEl("rect", {
+      x: Math.min(zx1, zx2), y: 59, width: Math.max(4, Math.abs(zx2 - zx1)), height: 10, rx: 3, fill: "var(--accent-bg)"
+    }));
+
+    const nodes = [
+      ...sups.map((p, idx) => ({ p, color: "var(--bear)", top: idx % 2 === 0 })),
+      ...ress.map((p, idx) => ({ p, color: "var(--bull)", top: idx % 2 === 1 }))
+    ];
+    nodes.forEach((n) => {
+      const cx = mapX(n.p);
+      svg.appendChild(svgEl("g", { class: "ladder-node" }, [
+        svgEl("line", { x1: cx, y1: 64, x2: cx, y2: n.top ? 42 : 86, stroke: n.color, "stroke-width": 1.2, opacity: "0.7" }),
+        svgEl("circle", { cx, cy: 64, r: 4.5, fill: n.color }),
+        svgEl("text", { x: Math.max(42, Math.min(638, cx)), y: n.top ? 35 : 99, "text-anchor": "middle", fill: n.color, "font-size": 11, "font-weight": 600, textContent: Number(n.p).toLocaleString("zh-TW") })
+      ]));
     });
 
-    if (!bounds.length) {
-      svg.appendChild(svgEl("text", { x: 340, y: 138, "text-anchor": "middle", fill: "var(--fg2)", "font-size": 14, textContent: "尚無有效價位結構資料" }));
-      return svg;
+    if (keyLine > 0) {
+      const kx = mapX(keyLine);
+      svg.appendChild(svgEl("g", { class: "ladder-node" }, [
+        svgEl("line", { x1: kx, y1: 22, x2: kx, y2: 102, stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "4 3" }),
+        svgEl("circle", { cx: kx, cy: 64, r: 6.5, fill: "var(--accent)", stroke: "var(--bg)", "stroke-width": 2 }),
+        svgEl("text", { x: Math.max(66, Math.min(614, kx)), y: 15, "text-anchor": "middle", fill: "var(--accent)", "font-size": 11.5, "font-weight": 700, textContent: "關鍵線 " + keyLine.toLocaleString("zh-TW") })
+      ]));
     }
-
-    const rawMin = Math.min(...bounds);
-    const rawMax = Math.max(...bounds);
-    const span = Math.max(200, rawMax - rawMin);
-    const minV = rawMin - span * 0.08;
-    const maxV = rawMax + span * 0.08;
-    const padL = 44;
-    const padR = 636;
-    const yAxis = 137;
-    const yBandTop = 122;
-    const bandH = 30;
-    const mapX = (v) => padL + ((Number(v) - minV) / Math.max(1, maxV - minV)) * (padR - padL);
-    const clampX = (x) => Math.max(padL, Math.min(padR, x));
-
-    const defs = svgEl("defs");
-    const pat = svgEl("pattern", { id: "tw-inv-hatch", width: 8, height: 8, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
-    pat.appendChild(svgEl("line", { x1: 0, y1: 0, x2: 0, y2: 8, stroke: "var(--bull)", "stroke-width": 2, "stroke-opacity": "0.38" }));
-    defs.appendChild(pat);
-    svg.appendChild(defs);
-
-    svg.appendChild(svgEl("rect", { x: padL, y: yBandTop, width: padR - padL, height: bandH, rx: 4, fill: "var(--sunk)", stroke: "var(--line2)", "stroke-width": 1 }));
-
-    const invX = invPrice > 0 ? clampX(mapX(invPrice)) : padL;
-    const wLowX = watchLow > 0 ? clampX(mapX(watchLow)) : invX;
-    const wHighX = watchHigh > 0 ? clampX(mapX(watchHigh)) : Math.max(wLowX, clampX(mapX(anchor)));
-
-    if (invPrice > 0 && invX > padL) {
-      svg.appendChild(svgEl("rect", { x: padL, y: yBandTop, width: invX - padL, height: bandH, rx: 3, fill: "var(--bull-bg)" }));
-      svg.appendChild(svgEl("rect", { x: padL, y: yBandTop, width: invX - padL, height: bandH, rx: 3, fill: "url(#tw-inv-hatch)" }));
+    if (anchor > 0) {
+      const ax = mapX(anchor);
+      svg.appendChild(svgEl("g", { class: "ladder-node" }, [
+        svgEl("polygon", { points: `${ax},52 ${ax + 6},64 ${ax},76 ${ax - 6},64`, fill: "var(--fg)", stroke: "var(--bg)", "stroke-width": 1.5 }),
+        svgEl("text", { x: Math.max(58, Math.min(622, ax)), y: 118, "text-anchor": "middle", fill: "var(--fg)", "font-size": 11.5, "font-weight": 700, textContent: "現價 " + Math.round(anchor).toLocaleString("zh-TW") })
+      ]));
     }
-    if (wLowX > invX) {
-      svg.appendChild(svgEl("rect", { x: invX, y: yBandTop, width: wLowX - invX, height: bandH, fill: "var(--bear-bg)" }));
-    }
-    if (wHighX > wLowX) {
-      svg.appendChild(svgEl("rect", { x: wLowX, y: yBandTop, width: Math.max(6, wHighX - wLowX), height: bandH, fill: "var(--amber-bg)" }));
-      svg.appendChild(svgEl("line", { x1: wLowX, y1: yBandTop, x2: wHighX, y2: yBandTop, stroke: "var(--amber)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
-      svg.appendChild(svgEl("line", { x1: wLowX, y1: yBandTop + bandH, x2: wHighX, y2: yBandTop + bandH, stroke: "var(--amber)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
-    }
-    if (padR > wHighX) {
-      svg.appendChild(svgEl("rect", { x: wHighX, y: yBandTop, width: padR - wHighX, height: bandH, fill: "var(--accent-bg)", opacity: "0.65" }));
-    }
-
-    if (invPrice > 0) {
-      svg.appendChild(svgEl("line", { x1: invX, y1: yBandTop - 6, x2: invX, y2: yBandTop + bandH + 6, stroke: "var(--bull)", "stroke-width": 2 }));
-    }
-    svg.appendChild(svgEl("line", { x1: padL, y1: yAxis, x2: padR, y2: yAxis, stroke: "var(--line)", "stroke-width": 1.4 }));
-
-    const useFourTracks = validNodes.length > 8;
-    const trackDefs = useFourTracks
-      ? [
-          { y: 48, side: "top" },
-          { y: 196, side: "bot" },
-          { y: 78, side: "top" },
-          { y: 226, side: "bot" }
-        ]
-      : [
-          { y: 76, side: "top" },
-          { y: 198, side: "bot" }
-        ];
-
-    const buckets = trackDefs.map(() => []);
-    const placed = validNodes.map((lvl, idx) => {
-      const tIdx = idx % trackDefs.length;
-      const tInfo = trackDefs[tIdx];
-      const textStr = Number(lvl.price).toLocaleString("zh-TW");
-      const pillW = Math.max(54, textStr.length * 7.2 + 14);
-      const item = {
-        lvl,
-        ax: clampX(mapX(lvl.price)),
-        lx: 0,
-        ly: tInfo.y,
-        side: tInfo.side,
-        pillW,
-        textStr
-      };
-      buckets[tIdx].push(item);
-      return item;
-    });
-
-    buckets.forEach((b) => spreadTrackLabels(b, 64, padL + 22, padR - 22));
-
-    placed.forEach((item) => {
-      const { lvl, ax, lx, ly, side, pillW, textStr } = item;
-      const isSelected = Number(cfg.activePrice) === Number(lvl.price);
-      const isInv = invPrice > 0 && Math.abs(Number(lvl.price) - invPrice) < 1;
-      const nodeColor = isInv || lvl.type === "resistance" ? "var(--bull)" : "var(--bear)";
-      const dotEdgeY = side === "top" ? yAxis - 6 : yAxis + 6;
-      const pillEdgeY = side === "top" ? ly + 10 : ly - 10;
-      const midY = side === "top" ? Math.min(dotEdgeY - 8, pillEdgeY + 8) : Math.max(dotEdgeY + 8, pillEdgeY - 8);
-
-      const g = svgEl("g", {
-        class: "range-node" + (isSelected ? " is-selected" : ""),
-        role: "button",
-        tabindex: "0",
-        "data-price": String(lvl.price),
-        "aria-pressed": isSelected ? "true" : "false",
-        "aria-label": `${lvl.title || (lvl.type === "support" ? "支撐" : "壓力")} ${textStr} 點`
-      });
-
-      const handlePick = () => cfg.onSelectPrice?.(lvl.price);
-      g.addEventListener("click", handlePick);
-      g.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handlePick();
-        } else if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          cfg.onStepPrice?.(-1, lvl.price);
-        } else if (e.key === "ArrowRight") {
-          e.preventDefault();
-          cfg.onStepPrice?.(1, lvl.price);
-        }
-      });
-
-      g.appendChild(svgEl("polyline", {
-        points: `${ax.toFixed(1)},${dotEdgeY} ${ax.toFixed(1)},${midY} ${lx.toFixed(1)},${pillEdgeY}`,
-        fill: "none",
-        stroke: isSelected ? "var(--accent)" : "var(--line)",
-        "stroke-width": isSelected ? 1.5 : 1.1
-      }));
-
-      g.appendChild(svgEl("circle", { cx: ax.toFixed(1), cy: yAxis, r: 29, fill: "transparent" }));
-      g.appendChild(svgEl("circle", { class: "range-node-ring", cx: ax.toFixed(1), cy: yAxis, r: 10, fill: "none", opacity: "0" }));
-      g.appendChild(svgEl("circle", {
-        cx: ax.toFixed(1), cy: yAxis, r: isSelected ? 6 : 4.5,
-        fill: nodeColor, stroke: "var(--surface)", "stroke-width": 1.8
-      }));
-
-      g.appendChild(svgEl("rect", {
-        class: "range-node-pill",
-        x: (lx - pillW / 2).toFixed(1),
-        y: ly - 10,
-        width: pillW,
-        height: 20,
-        rx: 3,
-        fill: isSelected ? "var(--accent)" : "var(--surface)",
-        stroke: isSelected ? "var(--accent)" : nodeColor,
-        "stroke-width": isSelected ? 1.6 : 1
-      }));
-      g.appendChild(svgEl("text", {
-        x: lx.toFixed(1),
-        y: ly + 4,
-        "text-anchor": "middle",
-        fill: isSelected ? "var(--on-accent)" : "var(--fg)",
-        "font-size": 11.5,
-        "font-weight": 700,
-        textContent: textStr
-      }));
-
-      svg.appendChild(g);
-    });
-
-    if (curPrice > 0) {
-      const breached = invPrice > 0 && curPrice < invPrice;
-      const nx = clampX(mapX(curPrice));
-      const needleColor = breached ? "var(--bull)" : "var(--fg)";
-      const flagText = (isSimActive ? "模擬 " : "現價 ") + Math.round(curPrice).toLocaleString("zh-TW");
-      const flagW = Math.max(92, flagText.length * 9 + 18);
-      const fx = Math.max(padL + flagW / 2, Math.min(padR - flagW / 2, nx));
-
-      svg.appendChild(svgEl("line", { x1: nx.toFixed(1), y1: 26, x2: nx.toFixed(1), y2: 244, stroke: needleColor, "stroke-width": 2.2 }));
-      svg.appendChild(svgEl("polygon", {
-        points: `${nx.toFixed(1)},${yAxis - 9} ${(nx + 6).toFixed(1)},${yAxis} ${nx.toFixed(1)},${yAxis + 9} ${(nx - 6).toFixed(1)},${yAxis}`,
-        fill: needleColor, stroke: "var(--surface)", "stroke-width": 1.5
-      }));
-      svg.appendChild(svgEl("rect", {
-        x: (fx - flagW / 2).toFixed(1), y: 5, width: flagW, height: 22, rx: 4,
-        fill: breached ? "var(--bull)" : "var(--fg)"
-      }));
-      svg.appendChild(svgEl("text", {
-        x: fx.toFixed(1), y: 20, "text-anchor": "middle",
-        fill: breached ? "#FFFFFF" : "var(--bg)",
-        "font-size": 12, "font-weight": 700,
-        textContent: flagText
-      }));
-    }
-
-    svg.appendChild(svgEl("text", { x: padL, y: 259, fill: "var(--fg3)", "font-size": 11, textContent: Math.round(rawMin).toLocaleString("zh-TW") }));
-    svg.appendChild(svgEl("text", { x: 340, y: 259, "text-anchor": "middle", fill: "var(--fg3)", "font-size": 11, textContent: cfg.scope === "all" ? "全局波段比例尺（支援點選／← → 切換）" : "近身 ±5% 比例尺（支援點選／← → 切換）" }));
-    svg.appendChild(svgEl("text", { x: padR, y: 259, "text-anchor": "end", fill: "var(--fg3)", "font-size": 11, textContent: Math.round(rawMax).toLocaleString("zh-TW") }));
-
     return svg;
   }
 
@@ -1112,21 +928,21 @@
     ].filter(Boolean);
 
     root.appendChild(
-      el("div", { className: "key-levels-strip", id: "key-levels-strip", role: "region", "aria-label": "橫向關鍵位階速掃帶" },
+      el("div", { className: "key-levels-strip", role: "region", "aria-label": "橫向關鍵位階速掃帶" },
         stripCapsules.map((cap) => {
           const isAct = Number(selectedRadarPrice) === Number(cap.price);
           return el("button", {
             type: "button",
             className: `key-level-pill ${cap.tone}${isAct ? " is-active" : ""}`,
-            "data-cap-price": String(cap.price),
             "aria-pressed": isAct ? "true" : "false",
             onClick: () => {
-              selectedRadarPrice = cap.price;
-              if (typeof window.__twSyncOverviewRadar === "function") {
-                window.__twSyncOverviewRadar(false);
+              const exact = allLvlsPre.find((l) => l.price === cap.price);
+              if (exact) {
+                selectedRadarPrice = exact.price;
               } else {
-                renderOverview();
+                selectedRadarPrice = cap.price;
               }
+              renderOverview();
               document.getElementById("radar-detail-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }
           }, [
@@ -1243,226 +1059,53 @@
         ])
       : null;
 
-    // 右欄：v2.5 比例橫向關鍵價位區間圖（SVG）＋ 無縫停靠檢視列 ＋ 盤中模擬滑桿
+    // 右欄：點擊式近身雷達（±5% 內）＋ 遠期結構折疊 ＋ 事件 ＋ 新聞 ＋ A4 歸檔
     const nearLevels = brief.radar.nearLevels || [];
     const farLevels = brief.radar.farLevels || [];
-    const allLevelsRaw = [...nearLevels, ...farLevels];
-
-    function buildUniqueSortedLevels(baseList, includeInv) {
-      const mapByPrice = new Map();
-      baseList.forEach((l) => {
-        if (l && Number.isFinite(Number(l.price)) && Number(l.price) > 0) {
-          mapByPrice.set(Number(l.price), Object.assign({}, l, { price: Number(l.price) }));
-        }
-      });
-      if (includeInv && inv?.price > 0 && !mapByPrice.has(Number(inv.price))) {
-        const invP = Number(inv.price);
-        const anchorP = Number(brief.radar.anchorPrice || brief.anchorClose || invP);
-        const distPct = anchorP > 0 ? ((invP - anchorP) / anchorP) * 100 : 0;
-        mapByPrice.set(invP, {
-          price: invP,
-          distancePct: Number(distPct.toFixed(2)),
-          type: "support",
-          title: inv.label || "結構失效防守線",
-          meaning: "今日短波段結構失效臨界防守線",
-          action: inv.rule || "跌破且無法站回時，衛星無條件止損、核心檢視降槓桿"
-        });
-      }
-      return Array.from(mapByPrice.values()).sort((a, b) => a.price - b.price);
-    }
-
-    const nearScopeLevels = buildUniqueSortedLevels(nearLevels, true);
-    const allScopeLevels = buildUniqueSortedLevels(allLevelsRaw, true);
-    const activeAnchor = Number(brief.radar.anchorPrice || brief.anchorClose || 0);
-    const invPriceVal = Number(inv?.price || 0);
-    const tgtUpVal = Number(tgtUp?.price || 0);
-
-    if (allScopeLevels.length && !allScopeLevels.some((l) => Number(l.price) === Number(selectedRadarPrice)) && Number(selectedRadarPrice) !== Math.round(activeAnchor)) {
-      const closest = nearScopeLevels.slice().sort((a, b) => Math.abs(a.price - activeAnchor) - Math.abs(b.price - activeAnchor))[0] || allScopeLevels[0];
+    const allLevels = [...nearLevels, ...farLevels];
+    if (allLevels.length && !allLevels.some((l) => l.price === selectedRadarPrice)) {
+      const closest = nearLevels.slice().sort((a, b) => Math.abs(a.distancePct) - Math.abs(b.distancePct))[0] || allLevels[0];
       selectedRadarPrice = closest.price;
     }
 
-    const getScopeLevels = () => (radarRangeScope === "all" ? allScopeLevels : nearScopeLevels);
-
-    const svgScrollHost = el("div", { className: "range-svg-scroll", id: "radar-range-svg-wrap" });
-    const dockBox = el("div", { className: "range-dock", id: "radar-detail-panel", "aria-live": "polite" });
-    const simReadout = el("span", { className: "range-sim-label", id: "radar-sim-readout" });
-    const simAlertBox = el("div", { className: "range-sim-alert", id: "radar-sim-invalidation-alert", hidden: "" });
-
-    const allSimBounds = [
-      ...allScopeLevels.map((l) => l.price),
-      activeAnchor,
-      invPriceVal > 0 ? Math.round(invPriceVal * 0.985) : 0,
-      tgtUpVal > 0 ? Math.round(tgtUpVal * 1.015) : 0
-    ].filter((n) => Number.isFinite(n) && n > 0);
-    const simMin = allSimBounds.length ? Math.floor((Math.min(...allSimBounds) * 0.992) / 10) * 10 : 35000;
-    const simMax = allSimBounds.length ? Math.ceil((Math.max(...allSimBounds) * 1.008) / 10) * 10 : 45000;
-    const simSlider = el("input", {
-      type: "range",
-      id: "radar-sim-slider",
-      min: String(simMin),
-      max: String(Math.max(simMin + 100, simMax)),
-      step: "5",
-      value: String(Math.round(radarSimPrice ?? activeAnchor)),
-      "aria-label": "盤中模擬現價滑桿"
-    });
-
-    const scopeBtnNear = el("button", {
-      type: "button",
-      id: "radar-scope-near",
-      role: "tab",
-      className: "wave-seg-btn" + (radarRangeScope === "near" ? " active" : ""),
-      "aria-selected": radarRangeScope === "near" ? "true" : "false",
-      textContent: `近身區間 ±${brief.radar.windowPct}%`,
-      onClick: () => { radarRangeScope = "near"; syncRadarUi(false); }
-    });
-    const scopeBtnAll = el("button", {
-      type: "button",
-      id: "radar-scope-all",
-      role: "tab",
-      className: "wave-seg-btn" + (radarRangeScope === "all" ? " active" : ""),
-      "aria-selected": radarRangeScope === "all" ? "true" : "false",
-      textContent: `全局波段（${allScopeLevels.length} 條）`,
-      onClick: () => { radarRangeScope = "all"; syncRadarUi(false); }
-    });
-
-    function stepSelectedLevel(dir, focusSvg) {
-      const list = getScopeLevels();
-      if (!list.length) return;
-      let idx = list.findIndex((l) => Number(l.price) === Number(selectedRadarPrice));
-      if (idx < 0) idx = 0;
-      const nextIdx = (idx + dir + list.length) % list.length;
-      selectedRadarPrice = list[nextIdx].price;
-      syncRadarUi(focusSvg);
-    }
-
-    function syncRadarUi(focusSvgNode) {
-      scopeBtnNear.classList.toggle("active", radarRangeScope === "near");
-      scopeBtnNear.setAttribute("aria-selected", radarRangeScope === "near" ? "true" : "false");
-      scopeBtnAll.classList.toggle("active", radarRangeScope === "all");
-      scopeBtnAll.setAttribute("aria-selected", radarRangeScope === "all" ? "true" : "false");
-
-      const currentList = getScopeLevels();
-      const effectiveSim = Number.isFinite(Number(radarSimPrice)) && Number(radarSimPrice) > 0 ? Number(radarSimPrice) : activeAnchor;
-      const isSimMode = radarSimPrice !== null && Math.abs(effectiveSim - activeAnchor) >= 0.5;
-
-      document.querySelectorAll("#key-levels-strip .key-level-pill").forEach((btn) => {
-        const isAct = Number(btn.getAttribute("data-cap-price")) === Number(selectedRadarPrice);
-        btn.classList.toggle("is-active", isAct);
-        btn.setAttribute("aria-pressed", isAct ? "true" : "false");
-      });
-
-      svgScrollHost.innerHTML = "";
-      const svgChart = buildRangeChartSvg({
-        levels: currentList,
-        activePrice: selectedRadarPrice,
-        simPrice: effectiveSim,
-        anchorPrice: activeAnchor,
-        invPrice: invPriceVal,
-        watchLow: Number(wz?.low || 0),
-        watchHigh: Number(wz?.high || 0),
-        firstTargetUp: tgtUpVal,
-        scope: radarRangeScope,
-        onSelectPrice: (p) => { selectedRadarPrice = p; syncRadarUi(true); },
-        onStepPrice: (dir) => { stepSelectedLevel(dir, true); }
-      });
-      svgScrollHost.appendChild(svgChart);
-
-      if (focusSvgNode && selectedRadarPrice) {
-        const targetNode = svgChart.querySelector(`.range-node[data-price="${selectedRadarPrice}"]`);
-        targetNode?.focus?.();
-      }
-
-      dockBox.innerHTML = "";
-      let sel = allScopeLevels.find((l) => Number(l.price) === Number(selectedRadarPrice));
-      if (!sel && Number(selectedRadarPrice) === Math.round(activeAnchor)) {
+    const detailBox = el("div", { className: "radar-detail-panel", id: "radar-detail-panel", "aria-live": "polite" });
+    function renderRadarDetail() {
+      detailBox.innerHTML = "";
+      let sel = allLevels.find((l) => l.price === selectedRadarPrice);
+      if (!sel && Number(selectedRadarPrice) === Math.round(brief.radar.anchorPrice)) {
         sel = {
-          price: Math.round(activeAnchor),
-          type: activeAnchor >= brief.keyLine ? "support" : "resistance",
+          price: Math.round(brief.radar.anchorPrice),
+          distancePct: 0,
+          type: brief.radar.anchorPrice >= brief.keyLine ? "support" : "resistance",
           title: "當日基準點位（" + brief.anchorLabel + "）",
           meaning: "多空強弱計算基準點，相對多空關鍵線 " + Number(brief.keyLine).toLocaleString("zh-TW") + " 點",
-          action: activeAnchor >= brief.keyLine ? "目前站於關鍵線上，守穩觀察第一上檔目標" : "目前位於關鍵線下，須防假突破並守住失效防守線"
+          action: brief.radar.anchorPrice >= brief.keyLine ? "目前站於關鍵線上，守穩觀察第一上檔目標" : "目前位於關鍵線下，須防假突破並守住失效防守線"
         };
       }
-      if (!sel) sel = currentList[0] || allScopeLevels[0];
-      if (sel) {
-        const diffPts = effectiveSim > 0 ? Math.round(sel.price - effectiveSim) : 0;
-        const diffPct = effectiveSim > 0 ? ((sel.price - effectiveSim) / effectiveSim) * 100 : 0;
-        const isSup = sel.price <= effectiveSim;
-        const isInvSel = invPriceVal > 0 && Math.abs(sel.price - invPriceVal) < 1;
-        const badgeClass = isInvSel ? "tone-red" : (isSup ? "tone-green" : "tone-red");
-        const badgeLabel = isInvSel ? "失效防守線" : (isSup ? "支撐" : "壓力");
-        const deltaStr = `${diffPts >= 0 ? "+" : ""}${diffPts.toLocaleString("zh-TW")} 點 (${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(2)}%)`;
-
-        dockBox.appendChild(
-          el("div", { className: "range-dock-top" }, [
-            el("div", { className: "range-dock-title" }, [
-              el("span", { className: "tag " + badgeClass, textContent: badgeLabel }),
-              el("strong", { textContent: `${sel.title} · ${Number(sel.price).toLocaleString("zh-TW")} 點` }),
-              el("span", { className: "range-dock-delta " + (diffPts >= 0 ? "text-bull" : "text-bear"), textContent: `${isSimMode ? "距模擬現價" : "距現價"} ${deltaStr}` })
-            ]),
-            el("div", { className: "range-dock-nav" }, [
-              el("button", { className: "btn ghost sm", type: "button", "aria-label": "上一個價位點", textContent: "◀ 上一點位", onClick: () => stepSelectedLevel(-1, false) }),
-              el("button", { className: "btn ghost sm", type: "button", "aria-label": "下一個價位點", textContent: "下一點位 ▶", onClick: () => stepSelectedLevel(1, false) })
-            ])
-          ])
-        );
-        dockBox.appendChild(
-          el("div", { className: "range-dock-meta" }, [
-            el("div", { className: "muted-text", textContent: "結構意義：" + (sel.meaning || "關鍵轉折位階") }),
-            el("div", { style: "font-weight:600; color:var(--fg);", textContent: "操作紀律：" + (sel.action || "依關鍵線與停損紀律執行") })
-          ])
-        );
-      }
-
-      const basePts = activeAnchor > 0 ? Math.round(effectiveSim - activeAnchor) : 0;
-      const basePct = activeAnchor > 0 ? ((effectiveSim - activeAnchor) / activeAnchor) * 100 : 0;
-      simReadout.textContent = `${isSimMode ? "盤中模擬現價" : "目前基準現價"}：${Math.round(effectiveSim).toLocaleString("zh-TW")} 點（距夜盤基準 ${basePts >= 0 ? "+" : ""}${basePts.toLocaleString("zh-TW")} / ${basePct >= 0 ? "+" : ""}${basePct.toFixed(2)}%）`;
-      simSlider.value = String(Math.max(Number(simSlider.min), Math.min(Number(simSlider.max), Math.round(effectiveSim))));
-
-      if (invPriceVal > 0 && effectiveSim < invPriceVal) {
-        simAlertBox.hidden = false;
-        simAlertBox.textContent = `結構失效警示：模擬現價（${Math.round(effectiveSim).toLocaleString("zh-TW")} 點）已低於當日結構失效防守線（${Math.round(invPriceVal).toLocaleString("zh-TW")} 點），衛星部位無條件止損、核心檢視降槓桿。`;
-      } else {
-        simAlertBox.hidden = true;
-        simAlertBox.textContent = "";
-      }
+      if (!sel) sel = allLevels[0];
+      if (!sel) return;
+      const distStr = (sel.distancePct >= 0 ? "+" : "") + sel.distancePct.toFixed(2) + "%";
+      detailBox.appendChild(
+        el("div", { className: "radar-detail-head" }, [
+          el("strong", { textContent: `${sel.title} · ${Number(sel.price).toLocaleString("zh-TW")} 點` }),
+          el("span", { className: "tag num " + (sel.type === "support" ? "tone-green" : "tone-red"), textContent: (sel.type === "support" ? "支撐 " : "壓力 ") + distStr })
+        ])
+      );
+      detailBox.appendChild(el("p", { className: "muted-text", textContent: "技術意義：" + sel.meaning }));
+      detailBox.appendChild(el("p", { style: "margin:4px 0 0; font-size:13.5px; font-weight:600;", textContent: "對應動作：" + sel.action }));
     }
-
-    window.__twSyncOverviewRadar = syncRadarUi;
-
-    simSlider.addEventListener("input", (e) => {
-      radarSimPrice = Number(e.target.value);
-      syncRadarUi(false);
-    });
-
-    const simPresets = el("div", { className: "range-sim-presets" }, [
-      invPriceVal > 0
-        ? el("button", { className: "btn ghost sm", id: "radar-sim-below-inv", type: "button", textContent: "失效線下 -1%", onClick: () => { radarSimPrice = Math.round(invPriceVal * 0.99); syncRadarUi(false); } })
-        : null,
-      invPriceVal > 0
-        ? el("button", { className: "btn ghost sm", id: "radar-sim-at-inv", type: "button", textContent: "失效防守線", onClick: () => { radarSimPrice = Math.round(invPriceVal); syncRadarUi(false); } })
-        : null,
-      activeAnchor > 0
-        ? el("button", { className: "btn ghost sm", id: "radar-sim-anchor", type: "button", textContent: "夜盤基準", onClick: () => { radarSimPrice = Math.round(activeAnchor); syncRadarUi(false); } })
-        : null,
-      tgtUpVal > 0
-        ? el("button", { className: "btn ghost sm", id: "radar-sim-target1", type: "button", textContent: "第一目標", onClick: () => { radarSimPrice = Math.round(tgtUpVal); syncRadarUi(false); } })
-        : null,
-      el("button", { className: "btn ghost sm", id: "radar-sim-reset", type: "button", textContent: "重設", onClick: () => { radarSimPrice = null; syncRadarUi(false); } })
-    ].filter(Boolean));
 
     function makeRadarButtons(list) {
       return el("div", { className: "radar-btn-grid" }, list.map((lvl) => {
-        const active = Number(lvl.price) === Number(selectedRadarPrice);
-        const dist = (lvl.distancePct >= 0 ? "+" : "") + Number(lvl.distancePct || 0).toFixed(2) + "%";
+        const active = lvl.price === selectedRadarPrice;
+        const dist = (lvl.distancePct >= 0 ? "+" : "") + lvl.distancePct.toFixed(2) + "%";
         return el("button", {
           type: "button",
           className: `radar-level-btn is-${lvl.type}${active ? " is-active" : ""}`,
           "aria-pressed": active ? "true" : "false",
           onClick: () => {
             selectedRadarPrice = lvl.price;
-            syncRadarUi(false);
+            renderOverview();
           }
         }, [
           el("span", { className: "radar-badge", textContent: lvl.type === "support" ? "支" : "壓" }),
@@ -1472,38 +1115,24 @@
       }));
     }
 
-    const radarCard = el("div", { className: "card range-chart-card", id: "radar-range-card" }, [
-      el("div", { className: "range-toolbar" }, [
-        el("div", { className: "range-title-block" }, [
-          el("h2", { textContent: "台指期比例關鍵價位區間圖" }),
-          el("div", { className: "range-legend" }, [
-            el("span", { className: "range-legend-item" }, [el("span", { className: "range-swatch is-invalid", "aria-hidden": "true" }), el("span", { textContent: "失效警示" })]),
-            el("span", { className: "range-legend-item" }, [el("span", { className: "range-swatch is-support", "aria-hidden": "true" }), el("span", { textContent: "支撐區" })]),
-            el("span", { className: "range-legend-item" }, [el("span", { className: "range-swatch is-watch", "aria-hidden": "true" }), el("span", { textContent: "觀察區" })]),
-            el("span", { className: "range-legend-item" }, [el("span", { className: "range-swatch is-target", "aria-hidden": "true" }), el("span", { textContent: "壓力目標" })])
-          ])
-        ]),
-        el("div", { className: "wave-segmented", role: "tablist", "aria-label": "價位區間圖範圍切換" }, [scopeBtnNear, scopeBtnAll])
+    const ladderSvg = buildPriceLadderSvg(brief, nearLevels);
+    const radarCard = el("div", { className: "card" }, [
+      el("div", { className: "stage-head" }, [
+        el("h2", { textContent: "台指期近身價位雷達（±" + brief.radar.windowPct + "%）" }),
+        el("span", { className: "muted-text num", textContent: "基準 " + Number(brief.radar.anchorPrice).toLocaleString("zh-TW") })
       ]),
-      el("div", { className: "range-svg-stage" }, [
-        el("div", { className: "range-svg-hint", textContent: "← 左右滑動查看比例尺全貌，點選節點或用左右鍵切換 →" }),
-        svgScrollHost
-      ]),
-      dockBox,
-      el("div", { className: "range-sim-bar" }, [
-        el("div", { className: "range-sim-head" }, [simReadout]),
-        el("div", { className: "range-sim-slider-wrap" }, [simSlider]),
-        simPresets,
-        simAlertBox
-      ]),
+      ladderSvg ? el("div", { className: "ladder-wrap", style: "margin-top:0;" }, [ladderSvg]) : null,
+      el("p", { className: "muted-text", style: "margin-top:6px;", textContent: "點擊或使用鍵盤選擇任一點位，查看技術意義與應對動作：" }),
+      makeRadarButtons(nearLevels),
+      detailBox,
       farLevels.length
-        ? el("details", { className: "range-far-details" }, [
-            el("summary", { textContent: `展開所有遠期結構位階（共 ${farLevels.length} 條）` }),
+        ? el("details", { className: "far-levels-details" }, [
+            el("summary", { textContent: `展開其餘結構位階（共 ${farLevels.length} 條）` }),
             makeRadarButtons(farLevels)
           ])
         : null
     ]);
-    syncRadarUi(false);
+    renderRadarDetail();
 
     const eventsList = brief.events || [];
     const eventsCard = el("div", { className: "card" }, [
