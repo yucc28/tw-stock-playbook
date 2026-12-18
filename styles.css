@@ -9,8 +9,8 @@
   --line: #232C3A;
   --line2: #1C2330;
   --fg: #F2F4F8;
-  --fg2: #98A4B5;
-  --fg3: #6B778A;
+  --fg2: #AEB9C9;
+  --fg3: #93A0B4;
   --accent: #D4A853;
   --accent-hi: #E4BD6F;
   --on-accent: #0A0D12;
@@ -46,7 +46,7 @@
   --line2: #E7E4DC;
   --fg: #14171C;
   --fg2: #4A505C;
-  --fg3: #6C727F;
+  --fg3: #5B6270;
   --accent: #1D3557;
   --accent-hi: #142640;
   --on-accent: #FFFFFF;
@@ -199,7 +199,7 @@ header.nav {
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--fg2);
   padding: 8px 12px;
@@ -232,7 +232,7 @@ header.nav {
   background: var(--sunk);
   border: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -242,7 +242,7 @@ header.nav {
   color: var(--on-accent);
   padding: 1px 6px;
   border-radius: var(--r-sm);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .hud-bar {
@@ -297,7 +297,7 @@ header.nav {
   border-radius: var(--r-md);
   background: var(--sunk);
   border: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .avatar {
@@ -310,7 +310,7 @@ header.nav {
 
 .sync-badge {
   font-variant-numeric: tabular-nums;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--fg3);
   white-space: nowrap;
 }
@@ -328,7 +328,7 @@ header.nav {
   min-height: 36px;
   padding: 0 14px;
   border-radius: var(--r-md);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   transition: background 150ms var(--ease), border-color 150ms var(--ease), transform 140ms var(--ease);
 }
@@ -357,7 +357,7 @@ header.nav {
 .btn.sm {
   min-height: 30px;
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .btn.danger {
@@ -406,7 +406,7 @@ main.main {
 .masthead-meta {
   margin: 0;
   color: var(--fg2);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -433,21 +433,21 @@ main.main {
 }
 
 .ticker-name {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--fg2);
   white-space: nowrap;
 }
 
 .ticker-price {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--fg);
 }
 
 .ticker-chg {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -508,7 +508,7 @@ main.main {
 }
 
 .keyline-label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--fg2);
 }
@@ -523,12 +523,12 @@ main.main {
 }
 
 .keyline-note {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg2);
 }
 
 .keyline-metrics {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--fg2);
   font-variant-numeric: tabular-nums;
   margin-bottom: 14px;
@@ -552,7 +552,7 @@ main.main {
 }
 
 .ladder-head strong {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg);
 }
 
@@ -572,7 +572,7 @@ main.main {
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--fg3);
 }
 
@@ -602,7 +602,7 @@ main.main {
 
 .level-chip {
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: var(--r-sm);
@@ -622,7 +622,7 @@ main.main {
   border-left: 2px solid var(--accent);
   display: grid;
   gap: 6px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--fg);
   list-style: disc;
   list-style-position: inside;
@@ -640,7 +640,7 @@ main.main {
   border: 1px solid var(--line2);
   border-radius: var(--r-sm);
   padding: 9px 11px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--fg2);
   line-height: 1.55;
 }
@@ -674,14 +674,14 @@ main.main {
 }
 
 .event-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--fg);
   line-height: 1.4;
 }
 
 .event-note {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--fg2);
   margin-top: 2px;
 }
@@ -721,7 +721,7 @@ main.main {
 }
 
 .news-wire-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.45;
   transition: color 150ms var(--ease);
@@ -729,7 +729,7 @@ main.main {
 
 .news-meta {
   font-variant-numeric: tabular-nums;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--fg3);
   white-space: nowrap;
 }
@@ -780,7 +780,7 @@ main.main {
 }
 
 .kpi-label {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg3);
   margin-bottom: 6px;
   font-weight: 600;
@@ -795,7 +795,7 @@ main.main {
 
 .kpi-sub {
   margin-top: 6px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--fg2);
 }
 
@@ -837,7 +837,7 @@ main.main {
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--r-sm);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -862,7 +862,7 @@ main.main {
 
 .muted-text {
   color: var(--fg2);
-  font-size: 13.5px;
+  font-size: 14.5px;
   margin: 0;
 }
 
@@ -874,7 +874,7 @@ main.main {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 th,
@@ -907,7 +907,7 @@ textarea {
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   padding: 7px 10px;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 textarea {
@@ -923,7 +923,7 @@ input[type="range"] {
 
 .field label {
   display: block;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--fg2);
   margin-bottom: 4px;
@@ -994,7 +994,7 @@ input[type="range"] {
 
 .chapter-header p {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--fg2);
 }
 
@@ -1080,7 +1080,7 @@ input[type="range"] {
   border-top: 1px solid var(--line);
   background: var(--surface);
   padding-block: 16px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--fg3);
 }
 
@@ -1111,7 +1111,7 @@ input[type="range"] {
   border: 1px solid var(--accent);
   padding: 10px 15px;
   border-radius: var(--r-md);
-  font-size: 13px;
+  font-size: 14px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   opacity: 0;
   pointer-events: none;
@@ -1226,7 +1226,7 @@ input[type="range"] {
 
 .lesson-picker {
   max-width: 260px;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 .flashcard-meta-bar {
@@ -1257,7 +1257,7 @@ input[type="range"] {
   border-bottom: 2px solid transparent;
   background: transparent;
   padding: 8px 12px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--fg2);
   white-space: nowrap;
@@ -1274,7 +1274,7 @@ input[type="range"] {
 }
 
 .slide-counter {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--fg2);
   padding-bottom: 6px;
@@ -1307,7 +1307,7 @@ input[type="range"] {
   padding: 10px 0;
   border-top: 1px solid var(--line2);
   border-bottom: 1px solid var(--line2);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--accent);
 }
@@ -1357,7 +1357,7 @@ input[type="range"] {
 
 .step-num {
   display: inline-block;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--accent);
   margin-bottom: 4px;
@@ -1378,7 +1378,7 @@ input[type="range"] {
 }
 
 .lesson-dim-text {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg2);
   font-weight: 500;
 }
@@ -1569,7 +1569,7 @@ main.main,
 }
 
 .playbook-cell-label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--fg2);
   margin-bottom: 4px;
@@ -1584,7 +1584,7 @@ main.main,
 }
 
 .playbook-cell-sub {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg2);
   margin-top: 4px;
   line-height: 1.45;
@@ -1609,13 +1609,13 @@ main.main,
 }
 
 .metric-card-label {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--fg);
 }
 
 .metric-card-source {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg3);
   white-space: nowrap;
 }
@@ -1635,7 +1635,7 @@ main.main,
 }
 
 .metric-card-meta {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg2);
 }
 
@@ -1657,7 +1657,7 @@ main.main,
   background: var(--sunk);
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--fg);
   font-variant-numeric: tabular-nums;
@@ -1706,7 +1706,7 @@ main.main,
 
 .far-levels-details summary {
   cursor: pointer;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--fg2);
   padding: 6px 0;
@@ -1728,7 +1728,7 @@ main.main,
   border-left: 3px solid var(--accent);
   border-radius: var(--r-md);
   margin-bottom: 16px;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 .risk-step-card {
@@ -1744,7 +1744,7 @@ main.main,
 }
 
 .field label {
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 .field input,
@@ -1770,7 +1770,7 @@ main.main,
 }
 
 .field-unit {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--fg2);
   white-space: nowrap;
@@ -1783,7 +1783,7 @@ main.main,
   border-radius: var(--r-sm);
   background: var(--bull-bg);
   color: var(--bull);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
@@ -1803,7 +1803,7 @@ main.main,
   background: var(--sunk);
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
-  font-size: 13.5px;
+  font-size: 14.5px;
   cursor: pointer;
 }
 
@@ -1820,7 +1820,7 @@ main.main,
 
 .table-scroll-hint {
   display: none;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg3);
   margin-bottom: 4px;
 }
@@ -1917,7 +1917,7 @@ main.main,
     justify-content: center;
     gap: 2px;
     min-height: 48px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     padding: 4px 2px;
     border-radius: var(--r-sm);
@@ -1953,7 +1953,7 @@ main.main,
 
 /* P0 同步回饋與行動版頂部防裁切 */
 .sync-time-chip {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg2);
   font-variant-numeric: tabular-nums;
 }
@@ -1971,7 +1971,7 @@ main.main,
   .auth-area .btn {
     padding: 4px 10px;
     min-height: 36px;
-    font-size: 13px;
+    font-size: 14px;
   }
 }
 
@@ -1982,7 +1982,7 @@ main.main,
 
 .tw-ticker-hint {
   display: none;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg3);
   margin-bottom: 6px;
 }
@@ -2017,14 +2017,14 @@ main.main,
 }
 
 .tw-ticker-code {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--accent);
   white-space: nowrap;
 }
 
 .tw-ticker-name {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg2);
   white-space: nowrap;
   overflow: hidden;
@@ -2047,13 +2047,13 @@ main.main,
 }
 
 .tw-ticker-chg {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .tw-ticker-sub {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg3);
   font-variant-numeric: tabular-nums;
 }
@@ -2078,7 +2078,7 @@ main.main,
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--fg);
   font-variant-numeric: tabular-nums;
   transition: border-color 150ms var(--ease), background 150ms var(--ease);
@@ -2134,7 +2134,7 @@ main.main,
 
 .risk-caliber-note {
   margin-top: 10px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--fg2);
   line-height: 1.5;
 }
@@ -2175,7 +2175,7 @@ main.main,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--fg2);
 }
@@ -2269,7 +2269,7 @@ main.main,
   color: var(--fg2);
   min-height: 40px;
   padding: 6px 12px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   white-space: nowrap;
   transition: background 150ms var(--ease), color 150ms var(--ease);
@@ -2303,7 +2303,7 @@ main.main,
   border-radius: var(--r-sm);
   color: var(--bear);
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 .wave-svg-box {
@@ -2365,7 +2365,7 @@ main.main,
 
 .wave-faq-item p {
   margin: 0 0 10px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--fg2);
   line-height: 1.6;
 }
@@ -2421,7 +2421,7 @@ main.main,
   .wave-seg-btn {
     flex: 1;
     min-height: 44px;
-    font-size: 13px;
+    font-size: 14px;
     padding: 6px 8px;
   }
   .risk-sync-card,
@@ -2434,4 +2434,40 @@ main.main,
   .accordion-card > summary + .accordion-body {
     padding: 14px;
   }
+}
+
+/* 可讀性與 UX 小修（2026-12-18 實測） */
+body { text-wrap: pretty; }
+h1, h2, h3, .playbook-cell-val { text-wrap: balance; }
+p, li, .playbook-cell-sub, .muted-text, .reminder-cell, .event-note {
+  text-wrap: pretty;
+  line-break: strict;
+  overflow-wrap: break-word;
+}
+::placeholder { color: var(--fg2); opacity: 1; font-size: 13.5px; }
+.btn { min-height: 44px; }
+.btn.sm { min-height: 44px; padding: 0 12px; }
+.tab-btn, .slide-tab { min-height: 44px; }
+.icon-btn { width: 44px; height: 44px; }
+.lesson-picker, .lesson-actions select { min-height: 44px; }
+.btn:disabled, button:disabled {
+  background: var(--sunk);
+  color: var(--fg3);
+  border-color: var(--line);
+  cursor: not-allowed;
+  opacity: 0.65;
+  transform: none;
+}
+.chapter-header > div { min-width: 0; }
+.chapter-header .tag { flex: none; white-space: nowrap; }
+.slide-segmented {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  padding-right: 28px;
+}
+.slide-scroll-hint { display: none; color: var(--fg2); font-size: 13px; white-space: nowrap; }
+@media (max-width: 640px) {
+  .playbook-trio { grid-template-columns: minmax(0, 1fr); }
+  .slide-scroll-hint { display: inline; }
+  .chapter-header { flex-wrap: wrap; }
 }
