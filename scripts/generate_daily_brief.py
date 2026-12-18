@@ -1032,6 +1032,22 @@ def validate_and_sanitize(brief: dict, html_text: str | None = None) -> dict:
             f"Market date regression: marketAsOfDate {meta['marketAsOfDate']} "
             f"< taifexDay spot date {tx_day_date.isoformat()} without isStale flag"
         )
+    # taifexDay 抓不到時也不能冒充最新：夜盤 session 日期即前一交易日，
+    # 基準日落後夜盤日期就必須標 isStale（2026-12-18 重產漏網情境）。
+    night_date = _parse_market_date((brief.get("taifexNight") or {}).get("date"))
+    brief_date_obj = _parse_market_date(brief_date)
+    if (
+        night_date is not None
+        and brief_date_obj is not None
+        and night_date < brief_date_obj
+        and market_date is not None
+        and market_date < night_date
+        and not twii_obj.get("isStale")
+    ):
+        raise ValueError(
+            f"Market date regression: marketAsOfDate {meta['marketAsOfDate']} "
+            f"< taifexNight session date {night_date.isoformat()} without isStale flag"
+        )
 
     leaks = []
     for s in _collect_user_facing_strings(brief):
@@ -1082,22 +1098,47 @@ def _load_existing_brief() -> dict:
     return {}
 
 
+def _previous_weekday(reference_date: date) -> date:
+    """前一個平日（不含國定假日判斷，僅作無夜盤日期時的預期基準日下限）。"""
+    candidate = reference_date - timedelta(days=1)
+    while candidate.weekday() >= 5:
+        candidate -= timedelta(days=1)
+    return candidate
+
+
+# 回退使用既有 taifexDay 的合理時效：現貨日期須在早報日前 7 個日曆天內
+# （涵蓋連假），更舊視為不可信，不拿來補齊。
+_EXISTING_SPOT_MAX_AGE_DAYS = 7
+
+
 def apply_date_monotonic_guard(
     twii_data: dict,
     etf_items: list[dict],
     tx_day: dict | None,
     existing_brief: dict | None = None,
     reference_date: date | None = None,
+    tx_night: dict | None = None,
 ) -> tuple[dict, list[dict], dict]:
     """防止清晨抓到舊 K 棒讓市場基準日倒退。
 
-    順序：(1) 期交所現貨（taifexDay）日期較新且為已收盤日，採其收盤補齊
-    加權日線；(2) 仍比現有 daily_brief.json 舊，保留現有較新值並標 isStale；
-    (3) ETF 比現有值舊則保留現有值，落後現貨日期則標 isStale。
-    回傳 (twii_data, etf_items, guard_info)，不修改傳入物件的巢狀 bars 以外欄位以外的狀態。
+    順序：(0) 本次 taifexDay 抓不到時，回退既有 daily_brief.json 中較新
+    且在合理時效內的 taifexDay 現貨；(1) 期交所現貨日期較新且為已收盤日，
+    採其收盤補齊加權日線；(2) 仍比現有早報舊，保留現有較新值並標
+    isStale；(3) 補齊後仍落後預期現貨日（夜盤日期所代表的前一交易日，
+    無夜盤時以前一平日估計）則標 isStale，不得冒充最新；(4) ETF 比現有
+    值舊則保留現有值，落後現貨日期則標 isStale。
+    回傳 (twii_data, etf_items, guard_info)，guard_info 含 effectiveTaifexDay
+    供呼叫端輸出（回退時為既有現貨，否則為本次抓到的 taifexDay）。
     """
     existing = existing_brief or {}
-    info: dict = {"twiiIsStale": False, "twiiCorrectedFromTaifexDay": False, "etfStaleTickers": []}
+    info: dict = {
+        "twiiIsStale": False,
+        "twiiCorrectedFromTaifexDay": False,
+        "taifexDayFromExisting": False,
+        "effectiveTaifexDay": tx_day,
+        "expectedMarketDate": None,
+        "etfStaleTickers": [],
+    }
     twii_data = dict(twii_data or {})
     bars = [dict(b) for b in (twii_data.get("bars") or [])]
     twii_data["bars"] = bars
@@ -1107,6 +1148,38 @@ def apply_date_monotonic_guard(
     existing_twii_date = _parse_market_date(existing_twii.get("date")) or _parse_market_date(
         (existing.get("meta") or {}).get("marketAsOfDate")
     )
+
+    # 預期現貨日：夜盤 session 日期即前一交易日（夜盤於該日收盤後開盤）；
+    # 無夜盤日期時退而以前一平日估計。
+    night_date = _parse_market_date((tx_night or {}).get("date"))
+    if night_date is not None and (reference_date is None or night_date < reference_date):
+        expected_date = night_date
+    elif reference_date is not None:
+        expected_date = _previous_weekday(reference_date)
+    else:
+        expected_date = None
+    info["expectedMarketDate"] = expected_date.isoformat() if expected_date else None
+
+    # (0) 本次 taifexDay 抓不到（null／非現貨）：回退既有早報的 taifexDay。
+    # 2026-12-18 08:30 重產即此情境：舊版 twii 本身停在 12/16，但舊版
+    # taifexDay 已有 12/17 現貨，只看舊版 twii 會漏補且不標 stale。
+    if not _is_spot_quote(tx_day):
+        prev_day = existing.get("taifexDay")
+        prev_date = _parse_market_date((prev_day or {}).get("date"))
+        if (
+            _is_spot_quote(prev_day)
+            and prev_date is not None
+            and float(prev_day.get("close") or 0) > 0
+            and (twii_date is None or prev_date > twii_date)
+            and (
+                reference_date is None
+                or 0 < (reference_date - prev_date).days <= _EXISTING_SPOT_MAX_AGE_DAYS
+            )
+        ):
+            tx_day = dict(prev_day)
+            tx_date = prev_date
+            info["taifexDayFromExisting"] = True
+            info["effectiveTaifexDay"] = tx_day
 
     # (1) 以期交所現貨收盤補齊較新的加權日線（僅限已收盤的日期，避免盤中誤用）
     if (
@@ -1150,8 +1223,12 @@ def apply_date_monotonic_guard(
             })
             twii_date = existing_twii_date
         info["twiiIsStale"] = True
-    elif tx_date is not None and twii_date is not None and twii_date < tx_date:
-        # 無法補齊（非現貨或盤中）且落後期交所日期：明示延遲而非假裝即時
+    elif twii_date is not None and (
+        (tx_date is not None and twii_date < tx_date)
+        or (expected_date is not None and twii_date < expected_date)
+    ):
+        # 無法補齊且落後期交所現貨日／預期前一交易日：明示延遲而非假裝即時。
+        # 含 taifexDay 抓不到又無舊版可回退、twii 與舊版同日的漏網情境。
         info["twiiIsStale"] = True
 
     # (3) ETF：比現有指標舊則保留現有值；落後現貨日期標 isStale
@@ -1175,7 +1252,10 @@ def apply_date_monotonic_guard(
             })
             item_date = prev_date
             info["etfStaleTickers"].append(etf.get("ticker"))
-        elif tx_date is not None and item_date is not None and item_date < tx_date:
+        elif item_date is not None and (
+            (tx_date is not None and item_date < tx_date)
+            or (expected_date is not None and item_date < expected_date)
+        ):
             item["isStale"] = True
             info["etfStaleTickers"].append(etf.get("ticker"))
         guarded_etfs.append(etf)
@@ -1217,7 +1297,12 @@ def build_brief() -> dict:
         twii_data, etf_items, tx_day,
         existing_brief=_load_existing_brief(),
         reference_date=now_tst.date(),
+        tx_night=tx_night,
     )
+    # 本次 taifexDay 抓不到而回退既有現貨時，輸出也帶回退值，
+    # 避免 brief.taifexDay=null 與補齊後的基準日互相矛盾。
+    if date_guard.get("effectiveTaifexDay") is not None:
+        tx_day = date_guard["effectiveTaifexDay"]
 
     bars = twii_data["bars"] if twii_data else []
     closes = [b["close"] for b in bars]
@@ -1306,7 +1391,11 @@ def build_brief() -> dict:
         "rsiNote": rsi_note,
         "macd": macd,
         "isStale": bool(date_guard.get("twiiIsStale")),
-        "source": "期交所現貨（日期防倒退補齊）" if date_guard.get("twiiCorrectedFromTaifexDay") else "TWSE / Yahoo Finance",
+        "source": (
+            "期交所現貨（既有早報回退補齊）" if date_guard.get("taifexDayFromExisting")
+            else "期交所現貨（日期防倒退補齊）" if date_guard.get("twiiCorrectedFromTaifexDay")
+            else "TWSE / Yahoo Finance"
+        ),
     }
 
     brief_date = now_tst.strftime("%Y-%m-%d")

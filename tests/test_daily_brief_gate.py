@@ -307,6 +307,102 @@ def test_monotonic_guard_retains_newer_existing_values():
     assert etf_out[0]["item"]["isStale"] is True
 
 
+def _twii_2026_12_16() -> dict:
+    return {"price": 36866.52, "change": 764.46, "changePct": 2.12,
+            "lastDate": "2026-12-16",
+            "bars": [{"date": "2026-12-16", "open": 1, "high": 1, "low": 1, "close": 36866.52}]}
+
+
+def _spot_2026_12_17() -> dict:
+    return {"symbolId": "TXF-S", "name": "臺指現貨", "close": 38267.23, "ref": 36866.52,
+            "diff": 1400.71, "diffRate": 3.8, "high": 38411.45, "date": "20261217"}
+
+
+def _night_2026_12_17() -> dict:
+    return {"symbolId": "TXFA7-M", "name": "臺指期017", "close": 40075.0,
+            "diff": 1538.0, "diffRate": 3.99, "date": "20261217", "time": "045952"}
+
+
+def test_monotonic_guard_falls_back_to_existing_taifex_day():
+    # 2026-12-18 08:30 重產漏網型態：本次 taifexDay=null，舊版 twii 停 12/16，
+    # 但舊版 taifexDay 已有 12/17 現貨，必須回退補齊而非停在 12/16。
+    existing = {
+        "meta": {"briefDate": "2026-12-18", "marketAsOfDate": "2026-12-16"},
+        "twii": {"price": 36866.52, "change": 764.46, "changePct": 2.12, "date": "2026-12-16"},
+        "taifexDay": _spot_2026_12_17(),
+    }
+    out, _, info = gdb.apply_date_monotonic_guard(
+        _twii_2026_12_16(), [], None,
+        existing_brief=existing, reference_date=date(2026, 12, 18),
+        tx_night=_night_2026_12_17())
+    assert out["price"] == 38267.23
+    assert out["lastDate"] == "2026-12-17"
+    assert info["taifexDayFromExisting"] is True
+    assert info["effectiveTaifexDay"]["close"] == 38267.23
+    assert info["twiiIsStale"] is False
+
+
+def test_monotonic_guard_marks_stale_when_no_fallback_available():
+    # taifexDay=null 且舊版無 taifexDay 可回退：twii 落後夜盤日必須標 stale，
+    # 不得 isStale=false 冒充最新。
+    existing = {
+        "meta": {"briefDate": "2026-12-18", "marketAsOfDate": "2026-12-16"},
+        "twii": {"price": 36866.52, "change": 764.46, "changePct": 2.12, "date": "2026-12-16"},
+        "taifexDay": None,
+    }
+    out, _, info = gdb.apply_date_monotonic_guard(
+        _twii_2026_12_16(), [], None,
+        existing_brief=existing, reference_date=date(2026, 12, 18),
+        tx_night=_night_2026_12_17())
+    assert out["lastDate"] == "2026-12-16"
+    assert info["expectedMarketDate"] == "2026-12-17"
+    assert info["twiiIsStale"] is True
+    assert out["isStale"] is True
+
+
+def test_monotonic_guard_rejects_unreasonably_old_existing_spot():
+    # 舊版現貨超過合理時效（早報日前 7 天以上）不得拿來補齊，改標 stale。
+    existing = {
+        "meta": {"briefDate": "2026-12-10", "marketAsOfDate": "2026-12-09"},
+        "twii": {"price": 36000.0, "date": "2026-12-09"},
+        "taifexDay": {"symbolId": "TXF-S", "name": "臺指現貨", "close": 36500.0,
+                      "diff": 500.0, "diffRate": 1.39, "high": 36600.0, "date": "20261210"},
+    }
+    out, _, info = gdb.apply_date_monotonic_guard(
+        _twii_2026_12_16(), [], None,
+        existing_brief=existing, reference_date=date(2026, 12, 18),
+        tx_night=_night_2026_12_17())
+    assert out["price"] == 36866.52
+    assert out["lastDate"] == "2026-12-16"
+    assert info["taifexDayFromExisting"] is False
+    assert info["twiiIsStale"] is True
+
+
+def test_monotonic_guard_normal_fresh_data_not_marked_stale():
+    twii_data = {"price": 38267.23, "change": 1400.71, "changePct": 3.8,
+                 "lastDate": "2026-12-17",
+                 "bars": [{"date": "2026-12-17", "open": 1, "high": 1, "low": 1, "close": 38267.23}]}
+    out, _, info = gdb.apply_date_monotonic_guard(
+        twii_data, [], _spot_2026_12_17(),
+        existing_brief={}, reference_date=date(2026, 12, 18),
+        tx_night=_night_2026_12_17())
+    assert out["lastDate"] == "2026-12-17"
+    assert info["twiiIsStale"] is False
+    assert info["taifexDayFromExisting"] is False
+
+
+def test_validate_blocks_stale_market_date_behind_night_session():
+    # taifexDay=null 時 gate 仍須擋：基準日落後夜盤 session 日且未標 stale。
+    brief = make_valid_brief("2026-12-18")
+    brief["taifexDay"] = None
+    brief["taifexNight"] = _night_2026_12_17()
+    brief["twii"] = {"price": 36866.52, "date": "2026-12-16", "isStale": False}
+    with pytest.raises(ValueError, match="taifexNight session date"):
+        gdb.validate_and_sanitize(brief)
+    brief["twii"]["isStale"] = True
+    assert gdb.validate_and_sanitize(brief)["schemaVersion"] == "2.0.0"
+
+
 def test_validate_blocks_market_date_regression_without_stale_flag():
     brief = make_valid_brief()
     brief["taifexDay"] = {"symbolId": "TXF-S", "name": "臺指現貨", "close": 38267.23, "date": "20261217"}
