@@ -188,7 +188,7 @@
     const statusMap = {};
     data.curriculum.forEach((ch) => {
       ch.lessons.forEach((l) => {
-        statusMap[l.id] = l.defaultStatus || "todo";
+        statusMap[l.id] = "todo"; // 新訪客 0 起步，不預設已完成
       });
     });
     return { lessonStatus: statusMap, lessonNotes: {}, reviewLogs: [], exerciseAnswers: {}, updatedAt: null };
@@ -903,7 +903,7 @@
                   el("strong", { className: "tw-ticker-val num", textContent: Number(m.value).toLocaleString("zh-TW") + (m.unit ? " " + m.unit : "") }),
                   hasChg
                     ? el("span", { className: "tw-ticker-chg num " + (chg >= 0 ? "text-bull" : "text-bear"), textContent: (chg >= 0 ? "+" : "") + chg + "%" })
-                    : el("span", { className: "tw-ticker-chg", style: "color:var(--accent);font-size:13px;", textContent: rsiNote.split(" ")[0] })
+                    : el("span", { className: "tw-ticker-chg", style: "color:var(--accent);font-size:14.5px;", textContent: rsiNote.split(" ")[0] })
                 ]),
                 el("div", { className: "tw-ticker-sub num", textContent: `${m.timeframe} · ${m.asOfDate}` })
               ]);
@@ -946,7 +946,7 @@
               document.getElementById("radar-detail-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }
           }, [
-            el("span", { className: "muted-text", style: "font-size:13px;", textContent: cap.label }),
+            el("span", { className: "muted-text", style: "font-size:14.5px;", textContent: cap.label }),
             el("strong", { className: "num", textContent: Number(cap.price).toLocaleString("zh-TW") })
           ]);
         })
@@ -1011,7 +1011,7 @@
             ]),
             el("div", { className: "metric-card-val-row" }, [
               el("strong", { className: "metric-card-val num", textContent: Number(m.value).toLocaleString("zh-TW") + (m.unit ? " " + m.unit : "") }),
-              hasChg ? el("span", { className: "num " + (chg >= 0 ? "text-bull" : "text-bear"), style: "font-weight:700;font-size:13.5px;", textContent: (chg >= 0 ? "+" : "") + chg + "%" }) : null
+              hasChg ? el("span", { className: "num " + (chg >= 0 ? "text-bull" : "text-bear"), style: "font-weight:700;font-size:14.5px;", textContent: (chg >= 0 ? "+" : "") + chg + "%" }) : null
             ]),
             el("div", { className: "metric-card-meta num", textContent: `${m.ticker} · ${m.timeframe} · ${m.asOfDate}` })
           ]);
@@ -1039,8 +1039,10 @@
             el("strong", { textContent: dm.title }),
             el("span", { className: "tag tone-" + tone, textContent: fresh.badgeText })
           ]),
-          el("p", { className: "muted-text", textContent: d.summary }),
-          el("div", { className: "muted-text num", style: "font-size:13px;margin-top:3px;", textContent: fresh.metaText })
+          el("p", { className: "muted-text", textContent: d.mode === "manual" && (d.calibrationDate || d.asOfDate)
+            ? d.summary.replace(/匯率\s*([\d.]+)\s*元/, "匯率 $1 元（" + String(d.calibrationDate || d.asOfDate).replace(/-/g, "/") + " 人工校準）")
+            : d.summary }),
+          el("div", { className: "muted-text num", style: "font-size:14.5px;margin-top:3px;", textContent: fresh.metaText })
         ]);
       })
     ]);
@@ -1092,7 +1094,7 @@
         ])
       );
       detailBox.appendChild(el("p", { className: "muted-text", textContent: "技術意義：" + sel.meaning }));
-      detailBox.appendChild(el("p", { style: "margin:4px 0 0; font-size:13.5px; font-weight:600;", textContent: "對應動作：" + sel.action }));
+      detailBox.appendChild(el("p", { style: "margin:4px 0 0; font-size:14.5px; font-weight:600;", textContent: "對應動作：" + sel.action }));
     }
 
     function makeRadarButtons(list) {
@@ -1110,7 +1112,7 @@
         }, [
           el("span", { className: "radar-badge", textContent: lvl.type === "support" ? "支" : "壓" }),
           el("span", { textContent: Number(lvl.price).toLocaleString("zh-TW") }),
-          el("span", { className: "muted-text num", style: "font-size:13px;", textContent: dist })
+          el("span", { className: "muted-text num", style: "font-size:14.5px;", textContent: dist })
         ]);
       }));
     }
@@ -1301,6 +1303,12 @@
       const syncedCaliberEl = el("p", { className: "risk-caliber-note", id: "risk-synced-caliber-note" });
 
       function computeSyncedStress() {
+        const invBtn = document.getElementById("synced-inv-btn");
+        if (invBtn) {
+          const sel = syncedStressPct === invShockPct;
+          invBtn.className = "btn sm" + (sel ? "" : " ghost");
+          invBtn.setAttribute("aria-pressed", sel ? "true" : "false");
+        }
         const mPct = syncedStressPct / 100;
         const f2x = syncedStressBeta2x ? Math.max(0.05, 1 + mPct * 2) : Math.max(0.05, 1 + mPct);
         const f1x = Math.max(0.1, 1 + mPct);
@@ -1411,7 +1419,7 @@
                 el("button", { className: "btn ghost sm", type: "button", textContent: "-10%", onClick: () => { syncedStressPct = -10; syncedRangePct.value = "-10"; syncedPctLabel.textContent = "-10%"; computeSyncedStress(); } }),
                 el("button", { className: "btn ghost sm", type: "button", textContent: "-20%", onClick: () => { syncedStressPct = -20; syncedRangePct.value = "-20"; syncedPctLabel.textContent = "-20%"; computeSyncedStress(); } }),
                 el("button", {
-                  className: "btn sm", type: "button", textContent: invPrice > 0 ? `連動今日失效線 (${invShockPct}%)` : "連動今日失效線",
+                  className: "btn sm" + (syncedStressPct === invShockPct ? "" : " ghost"), id: "synced-inv-btn", type: "button", "aria-pressed": syncedStressPct === invShockPct ? "true" : "false", textContent: invPrice > 0 ? `連動今日失效線 (${invShockPct}%)` : "連動今日失效線",
                   onClick: () => { syncedStressPct = invShockPct; syncedRangePct.value = String(Math.max(-40, Math.min(30, Math.round(invShockPct)))); syncedPctLabel.textContent = (syncedStressPct >= 0 ? "+" : "") + syncedStressPct + "%"; computeSyncedStress(); }
                 })
               ])
@@ -1471,12 +1479,49 @@
     const repayLabel = el("strong", { className: "num", textContent: stressExtraRepay + " 萬元" });
 
     function computeAndRenderRiskOutputs() {
+      const invBtn = document.getElementById("risk-inv-btn");
+      if (invBtn) {
+        const sel = stressMarketPct === invShockPct;
+        invBtn.className = "btn sm" + (sel ? "" : " ghost");
+        invBtn.setAttribute("aria-pressed", sel ? "true" : "false");
+      }
       const stock = Math.max(0, parseFloat(stockIn.value) || 0);
       const cash = Math.max(0, parseFloat(cashIn.value) || 0);
       const debt = Math.max(0, parseFloat(debtIn.value) || 0);
       const levPct = Math.min(100, Math.max(0, parseFloat(levIn.value) || 0));
       const netWan = stock + cash - debt;
       const baseRatio = debt > 0 ? (stock / debt) * 100 : null;
+      const hasInput = stock > 0 || cash > 0 || debt > 0;
+      if (!hasInput) {
+        stressOutBox.innerHTML = "";
+        [["情境預估回撤金額", "待輸入部位"], ["模擬維持率（追繳線 130%）", "待輸入部位"], ["模擬後淨資產", "待輸入部位"]].forEach(([label, sub]) => {
+          stressOutBox.appendChild(el("div", { className: "kpi-card" }, [
+            el("div", { className: "kpi-label", textContent: label }),
+            el("div", { className: "kpi-val num", textContent: "--" }),
+            el("div", { className: "kpi-sub", textContent: sub + "後自動試算" })
+          ]));
+        });
+        const invLineText0 = invPrice > 0 ? `${Number(invPrice).toLocaleString("zh-TW")} 點` : "今日結構失效防守線";
+        step3Box.innerHTML = "";
+        step3Box.appendChild(el("div", { className: "grid-3", style: "margin-bottom:0;" }, [
+          el("div", { className: "kpi-card" }, [
+            el("div", { className: "kpi-label", textContent: "衛星單筆最大可承受虧損（1% 至 2%）" }),
+            el("div", { className: "kpi-val num", textContent: "--" }),
+            el("div", { className: "kpi-sub", textContent: "待輸入部位後自動試算" })
+          ]),
+          el("div", { className: "kpi-card" }, [
+            el("div", { className: "kpi-label", textContent: "目前槓桿風險燈號" }),
+            el("div", { style: "margin:4px 0;" }, [el("span", { className: "tag tone-blue", textContent: "待輸入，尚未評估" })]),
+            el("div", { className: "kpi-sub", textContent: "輸入股票市值、現金或借款後顯示" })
+          ]),
+          el("div", { className: "kpi-card" }, [
+            el("div", { className: "kpi-label", textContent: "紀律減碼紅線" }),
+            el("div", { className: "kpi-val num text-bull", textContent: invLineText0 }),
+            el("div", { className: "kpi-sub", textContent: `跌破 ${invLineText0} 且 3 日站不回，或維持率逼近 145% 須分批降正二。` })
+          ])
+        ]));
+        return;
+      }
 
       const mPct = stressMarketPct / 100;
       const levShare = levPct / 100;
@@ -1590,7 +1635,7 @@
           el("button", { className: "btn ghost sm", type: "button", textContent: "-10%", onClick: () => { stressMarketPct = -10; rangeMarket.value = "-10"; pctLabel.textContent = "-10%"; computeAndRenderRiskOutputs(); } }),
           el("button", { className: "btn ghost sm", type: "button", textContent: "-20%", onClick: () => { stressMarketPct = -20; rangeMarket.value = "-20"; pctLabel.textContent = "-20%"; computeAndRenderRiskOutputs(); } }),
           el("button", {
-            className: "btn sm", type: "button", textContent: invPrice > 0 ? `連動今日失效線 (${invShockPct}%)` : "連動今日失效線",
+            className: "btn sm" + (stressMarketPct === invShockPct ? "" : " ghost"), id: "risk-inv-btn", type: "button", "aria-pressed": stressMarketPct === invShockPct ? "true" : "false", textContent: invPrice > 0 ? `連動今日失效線 (${invShockPct}%)` : "連動今日失效線",
             onClick: () => { stressMarketPct = invShockPct; rangeMarket.value = String(Math.max(-40, Math.min(30, Math.round(invShockPct)))); pctLabel.textContent = (stressMarketPct >= 0 ? "+" : "") + stressMarketPct + "%"; computeAndRenderRiskOutputs(); }
           })
         ])
@@ -1948,6 +1993,9 @@
           })
         ])
       ]),
+      el("p", { className: "muted-text", style: "margin:8px 0 0;", textContent: brief?.twii?.date
+        ? `範例基準：加權日線 ${String(brief.twii.date).replace(/-/g, "/")} 收 ${Number(twiiClose).toLocaleString("zh-TW")} 點，P0 由支撐位階推算，非即時點位。`
+        : "範例為歷史教學範例，非即時點位。" }),
       el("div", { className: "grid-3", style: "margin-bottom:0;" }, [
         el("div", { className: "field" }, [el("label", { for: "wave-p0", textContent: waveState.mode === "bull" ? "1 浪起點 (P0)" : "A 浪起點 (P0)" }), p0In]),
         el("div", { className: "field" }, [el("label", { for: "wave-p1", textContent: waveState.mode === "bull" ? "1 浪高點 (P1)" : "A 浪低點 (P1)" }), p1In]),
@@ -2170,17 +2218,36 @@
       } else {
         const answerBox = el("textarea", { rows: "4", placeholder: "在這裡寫下本堂課實戰題作答..." });
         answerBox.value = playbookState.exerciseAnswers[les.id] || "";
+        const noteBox = el("textarea", { rows: "2", placeholder: "寫下本堂心得或疑問..." });
+        noteBox.value = playbookState.lessonNotes[les.id] || "";
+
+        const saveAnswerBtn = el("button", { className: "btn sm", type: "button", textContent: "儲存作答", onClick: () => {
+          if (!answerBox.value.trim()) { showToast("作答為空，未儲存（既有作答保留）"); return; }
+          playbookState.exerciseAnswers[les.id] = answerBox.value;
+          savePlaybook("已儲存 " + les.id + " 實戰作答");
+        } });
+        const saveNoteBtn = el("button", { className: "btn ghost sm", type: "button", textContent: "儲存筆記", onClick: () => {
+          if (!noteBox.value.trim()) { showToast("筆記為空，未儲存（既有筆記保留）"); return; }
+          playbookState.lessonNotes[les.id] = noteBox.value;
+          savePlaybook("已儲存 " + les.id + " 筆記");
+        } });
+        function syncSaveButtons() {
+          saveAnswerBtn.disabled = !answerBox.value.trim();
+          saveNoteBtn.disabled = !noteBox.value.trim();
+        }
+        answerBox.addEventListener("input", syncSaveButtons);
+        noteBox.addEventListener("input", syncSaveButtons);
         answerBox.addEventListener("change", (e) => {
+          if (!e.target.value.trim()) { showToast("作答為空，未儲存（既有作答保留）"); return; }
           playbookState.exerciseAnswers[les.id] = e.target.value;
           savePlaybook("已儲存 " + les.id + " 作答");
         });
-
-        const noteBox = el("textarea", { rows: "2", placeholder: "寫下本堂心得或疑問..." });
-        noteBox.value = playbookState.lessonNotes[les.id] || "";
         noteBox.addEventListener("change", (e) => {
+          if (!e.target.value.trim()) { showToast("筆記為空，未儲存（既有筆記保留）"); return; }
           playbookState.lessonNotes[les.id] = e.target.value;
           savePlaybook("已儲存 " + les.id + " 筆記");
         });
+        syncSaveButtons();
 
         const rubricDiv = el("div", {
           className: "stress-box",
@@ -2196,7 +2263,7 @@
           el("p", { style: "white-space:pre-line; margin:0 0 10px;", textContent: les.exercise.prompt }),
           answerBox,
           el("div", { className: "lesson-actions", style: "margin:10px 0 14px;" }, [
-            el("button", { className: "btn sm", type: "button", textContent: "儲存作答", onClick: () => { playbookState.exerciseAnswers[les.id] = answerBox.value; savePlaybook("已儲存 " + les.id + " 實戰作答"); } }),
+            saveAnswerBtn,
             el("button", { className: "btn ghost sm", type: "button", textContent: showRubric ? "隱藏評分標準" : "顯示評分標準", onClick: () => { showRubric = !showRubric; renderCurriculum(); } }),
             el("button", { className: "btn ghost sm", type: "button", textContent: "複製作答", onClick: () => {
               const payload = "【" + les.title + " 實戰作答】\n" + (answerBox.value.trim() || "（尚未填寫）");
@@ -2209,10 +2276,10 @@
             }})
           ]),
           rubricDiv,
-          el("h4", { style: "margin:14px 0 6px; font-size:14px;", textContent: "本堂心得筆記" }),
+          el("h4", { style: "margin:14px 0 6px; font-size:14.5px;", textContent: "本堂心得筆記" }),
           noteBox,
           el("div", { className: "lesson-actions", style: "margin-top:8px;" }, [
-            el("button", { className: "btn ghost sm", type: "button", textContent: "儲存筆記", onClick: () => { playbookState.lessonNotes[les.id] = noteBox.value; savePlaybook("已儲存 " + les.id + " 筆記"); } })
+            saveNoteBtn
           ])
         ]);
       }
@@ -2231,6 +2298,7 @@
             el("div", { className: "slide-segmented", role: "tablist", "aria-label": "閃卡分頁" }, slideLabels.map((lbl, idx) =>
               el("button", { className: "slide-tab" + (idx === lessonSlideIndex ? " active" : ""), type: "button", role: "tab", "aria-selected": idx === lessonSlideIndex ? "true" : "false", textContent: lbl, onClick: () => { lessonSlideIndex = idx; renderCurriculum(); } })
             )),
+            el("span", { className: "slide-scroll-hint", "aria-hidden": "true", textContent: "← 左右滑動 →" }),
             el("span", { className: "slide-counter num", textContent: (lessonSlideIndex + 1) + " / " + totalSlides })
           ]),
           el("div", { className: "flashcard-progress" }, [
