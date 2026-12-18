@@ -48,9 +48,9 @@ def make_valid_brief(brief_date: str = "2026-12-17") -> dict:
             }
         ],
         "fourDimensions": {
-            "macro": {"status": "caution", "label": "中性偏緊", "summary": "留意美債利率變化", "mode": "manual", "asOfDate": "2026-12-15", "staleAfterDays": 7},
-            "valuation": {"status": "caution", "label": "高檔警戒", "summary": "P/B 位於歷史偏高區", "mode": "manual", "asOfDate": "2026-12-15", "staleAfterDays": 7},
-            "chips": {"status": "neutral", "label": "法人分歧", "summary": "內資承接外資偏保守", "mode": "manual", "asOfDate": "2026-12-16", "staleAfterDays": 5},
+            "macro": {"status": "caution", "label": "中性偏緊", "summary": "留意美債利率變化", "mode": "manual", "asOfDate": "2026-12-15", "calibrationDate": "2026-12-15", "source": "人工校準（測試）", "staleAfterDays": 7},
+            "valuation": {"status": "caution", "label": "高檔警戒", "summary": "P/B 位於歷史偏高區", "mode": "manual", "asOfDate": "2026-12-15", "calibrationDate": "2026-12-15", "source": "人工校準（測試）", "staleAfterDays": 7},
+            "chips": {"status": "neutral", "label": "法人分歧", "summary": "內資承接外資偏保守", "mode": "manual", "asOfDate": "2026-12-16", "calibrationDate": "2026-12-16", "source": "人工校準（測試）", "staleAfterDays": 5},
             "technical": {"status": "caution", "label": "關鍵線拉鋸", "summary": "站穩月線觀察量能", "mode": "auto", "asOfDate": "2026-12-16", "staleAfterDays": 3},
         },
         "playbook": {
@@ -166,3 +166,173 @@ def test_radar_near_levels_capped_at_3_above_and_3_below():
     assert [x["price"] for x in above] == [38100, 38250, 38400]
     far_prices = {x["price"] for x in far}
     assert {37200, 37400, 38600, 42655}.issubset(far_prices)
+
+
+def test_localize_prompt_context_includes_night_diff():
+    ctx = gdb.localize_prompt_context({
+        "taifexNight": {
+            "name": "臺指期017", "close": 40075.0, "high": 40111.0, "low": 38533.0,
+            "diff": 1538.0, "diffRate": 3.99, "date": "20261217", "time": "045952",
+        }
+    })
+    night = ctx["台指期夜盤"]
+    assert night["漲跌點數"] == 1538.0
+    assert night["收盤價"] == 40075.0
+    assert night["漲跌幅百分比"] == 3.99
+
+
+def test_news_age_adjustment_penalises_old_news():
+    assert gdb._news_age_adjustment(2) > gdb._news_age_adjustment(17)
+    assert gdb._news_age_adjustment(17) > gdb._news_age_adjustment(23)
+    assert gdb._news_age_adjustment(23) > gdb._news_age_adjustment(30)
+    assert gdb._news_age_adjustment(30) < -9
+
+
+def test_old_news_headline_does_not_outrank_fresh_news():
+    def cand(tag, title, age_hours, kw_score, ts):
+        return {
+            "tag": tag, "title": title, "source": "測試媒體",
+            "publishedAt": "12/17 06:53" if age_hours > 18 else "12/17 23:21",
+            "link": f"https://example.com/{ts}", "ageHours": age_hours,
+            "score": kw_score + gdb._news_age_adjustment(age_hours), "ts": ts,
+        }
+
+    candidates = [
+        # 2026-12-18 事故型態：約 22.9 小時舊聞、關鍵字分高、標題含舊點數
+        cand("美股／費半", "輝達與台積電ADR強彈 美股全面收紅 台指期夜盤大漲935點", 22.9, 9, 1),
+        cand("美股／費半", "美股早盤 費半噴5% 輝達強彈 夜盤收復3萬9", 7.0, 9, 2),
+        cand("台指期／台股", "美股4大指數開紅盤 費半飆近5% 台指期夜盤站回39K", 6.5, 9, 3),
+        cand("總經／聯準會", "聯準會官員談話 美債殖利率走揚", 5.0, 6.5, 4),
+        cand("台指期／台股", "台指期夜盤飆上39K 美股開盤齊揚", 7.1, 6, 5),
+        cand("美股／費半", "台積電ADR盤後走勢整理", 8.0, 3, 6),
+    ]
+    selected = gdb._select_news_candidates(candidates, max_items=5)
+    titles = [n["title"] for n in selected]
+    assert not any("935" in t for t in titles)
+    assert selected[0]["publishedAt"] == "12/17 23:21" or "935" not in selected[0]["title"]
+
+
+def _core_2026_12_18() -> dict:
+    return {
+        "taifexNight": {"close": 40075.0, "diff": 1538.0, "diffRate": 3.99},
+        "twii": {"price": 38267.23, "date": "2026-12-17", "ma20": 38858.0, "ma60": 43561.0,
+                 "rsi14": 38.45, "rsiNote": "空方弱勢區", "macd": {"status": "零軸下偏空整理"}},
+        "keyLine": 39573, "anchorClose": 40075.0, "supports": [39035, 39673],
+        "firstTargetUp": 41151, "firstTargetDown": 38858,
+        "usMarkets": [
+            {"symbol": "^SOX", "label": "費城半導體", "price": 10180.03, "changePct": 8.65},
+            {"symbol": "TSM", "label": "台積電 ADR", "price": 357.07, "changePct": 7.10},
+        ],
+    }
+
+
+def test_summary_guard_blocks_chinese_numerals_and_repetition():
+    bad = {"mode": "gemini", "catalysts": [
+        "費城半導體大漲百分之八點六五，輝達與台積電ADR強彈，輝達與台積電ADR強彈，帶動台指期夜盤大漲九三五點。",
+        "加權收三萬八千二百六十七點。", "近期事件正常。",
+    ], "coreReminder": "核心守紀律。", "satelliteReminder": "衛星守關鍵線。"}
+    errors = gdb.summary_guard_errors(bad, _core_2026_12_18())
+    assert any("Chinese-numeral" in e for e in errors)
+    assert any("repeats phrase" in e for e in errors)
+
+
+def test_summary_guard_cross_checks_arabic_numbers():
+    core = _core_2026_12_18()
+    wrong = {"catalysts": ["台指期夜盤大漲 935 點，加權收 36,866.52 點。"]}
+    errors = gdb.summary_guard_errors(wrong, core)
+    assert any("night-session diff 935" in e for e in errors)
+    assert any("TAIEX close" in e for e in errors)
+
+    right = {"catalysts": ["台指期夜盤收 40,075（+1,538 / +3.99%），加權收 38,267.23 點。"]}
+    assert gdb.summary_guard_errors(right, core) == []
+
+
+def test_rule_summary_fallback_passes_guard_and_strips_news_points():
+    core = _core_2026_12_18()
+    news = [{"tag": "美股／費半", "title": "輝達與台積電ADR強彈 台指期夜盤大漲935點",
+             "source": "知新聞", "publishedAt": "12/17 06:53", "link": "https://example.com"}]
+    events = [{"date": "2026-12-27", "dateLabel": "12/27", "daysLeft": 9, "countdown": "D-9",
+               "title": "國發會景氣對策燈號公布", "impact": "medium", "note": "核對景氣位置"}]
+    rule = gdb.build_rule_summary(core, news, events)
+    assert "935" not in "".join(rule["catalysts"])
+    assert gdb.summary_guard_errors(rule, core) == []
+
+
+def test_validate_blocks_inconsistent_summary():
+    brief = make_valid_brief()
+    brief["taifexNight"] = {"close": 40075.0, "diff": 1538.0, "diffRate": 3.99}
+    brief["twii"] = {"price": 38267.23, "date": "2026-12-17"}
+    brief["summary"]["catalysts"][0] = "台指期夜盤大漲 935 點。"
+    with pytest.raises(ValueError, match="inconsistent summary"):
+        gdb.validate_and_sanitize(brief)
+
+
+def test_monotonic_guard_corrects_twii_from_taifex_spot():
+    twii_data = {"price": 36866.52, "change": 764.46, "changePct": 2.12,
+                 "lastDate": "2026-12-16",
+                 "bars": [{"date": "2026-12-16", "open": 1, "high": 1, "low": 1, "close": 36866.52}]}
+    tx_day = {"symbolId": "TXF-S", "name": "臺指現貨", "close": 38267.23, "ref": 36866.52,
+              "diff": 1400.71, "diffRate": 3.8, "high": 38411.45, "date": "20261217"}
+    etfs = [{"ticker": "0050", "label": "元大台灣 50", "unit": "元",
+             "item": {"price": 86.5, "changePct": 1.76, "lastDate": "2026-12-16"}}]
+    out, etf_out, info = gdb.apply_date_monotonic_guard(
+        twii_data, etfs, tx_day, existing_brief={}, reference_date=date(2026, 12, 18))
+    assert out["price"] == 38267.23
+    assert out["lastDate"] == "2026-12-17"
+    assert out["bars"][-1]["close"] == 38267.23
+    assert info["twiiCorrectedFromTaifexDay"] is True
+    assert info["twiiIsStale"] is False
+    # ETF 無法由指數推算，落後現貨日期必須明示延遲
+    assert etf_out[0]["item"]["isStale"] is True
+
+
+def test_monotonic_guard_retains_newer_existing_values():
+    twii_data = {"price": 36866.52, "change": 764.46, "changePct": 2.12,
+                 "lastDate": "2026-12-16",
+                 "bars": [{"date": "2026-12-16", "open": 1, "high": 1, "low": 1, "close": 36866.52}]}
+    existing = {
+        "meta": {"marketAsOfDate": "2026-12-17"},
+        "twii": {"price": 38267.23, "change": 1400.71, "changePct": 3.8, "date": "2026-12-17"},
+        "metrics": [{"ticker": "0050", "asOfDate": "2026-12-17", "value": 89.0, "changePct": 2.9}],
+    }
+    etfs = [{"ticker": "0050", "label": "元大台灣 50", "unit": "元",
+             "item": {"price": 86.5, "changePct": 1.76, "lastDate": "2026-12-16"}}]
+    out, etf_out, info = gdb.apply_date_monotonic_guard(
+        twii_data, etfs, None, existing_brief=existing, reference_date=date(2026, 12, 18))
+    assert out["price"] == 38267.23
+    assert out["lastDate"] == "2026-12-17"
+    assert info["twiiIsStale"] is True
+    assert etf_out[0]["item"]["price"] == 89.0
+    assert etf_out[0]["item"]["lastDate"] == "2026-12-17"
+    assert etf_out[0]["item"]["isStale"] is True
+
+
+def test_validate_blocks_market_date_regression_without_stale_flag():
+    brief = make_valid_brief()
+    brief["taifexDay"] = {"symbolId": "TXF-S", "name": "臺指現貨", "close": 38267.23, "date": "20261217"}
+    brief["twii"] = {"price": 37420.5, "date": "2026-12-16", "isStale": False}
+    with pytest.raises(ValueError, match="Market date regression"):
+        gdb.validate_and_sanitize(brief)
+    brief["twii"]["isStale"] = True
+    assert gdb.validate_and_sanitize(brief)["schemaVersion"] == "2.0.0"
+
+
+def test_manual_dimensions_carry_calibration_source_and_date():
+    dims = gdb.build_four_dimensions(
+        {"price": 38267.23, "ma20": 38858.0, "ma60": 43561.0, "rsi14": 38.45,
+         "macd": {"dif": -1.0, "hist": -1.0, "status": "零軸下偏空整理"}},
+        [{"symbol": "TWD=X", "price": 33.11}],
+        "2026-12-17",
+    )
+    for key in ("macro", "valuation", "chips"):
+        assert dims[key]["mode"] == "manual"
+        assert dims[key]["source"]
+        assert dims[key]["calibrationDate"] == dims[key]["asOfDate"]
+    assert dims["technical"]["source"]
+
+
+def test_validate_requires_manual_calibration_source():
+    brief = make_valid_brief()
+    del brief["fourDimensions"]["macro"]["source"]
+    with pytest.raises(ValueError, match="calibration source"):
+        gdb.validate_and_sanitize(brief)
