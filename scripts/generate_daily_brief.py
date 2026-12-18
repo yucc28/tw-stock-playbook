@@ -260,6 +260,44 @@ def _is_similar_title(title_a: str, title_b: str, threshold: float = 0.55) -> bo
     return (len(bg_a & bg_b) / len(bg_a | bg_b)) >= threshold
 
 
+def _news_age_adjustment(age_hours: float) -> float:
+    """新聞時效分數：18 小時內加分，超過 18 小時陡降，超過 24 小時大幅降權。
+
+    2026-12-18 事故中，12/17 06:53 的舊聞（產出時約 22.9 小時）
+    靠關鍵字分數排到第一，標題中的舊夜盤點數污染了 AI 摘要。
+    """
+    if age_hours <= 18:
+        return max(0.0, 18.0 - max(0.0, age_hours)) * 0.25
+    if age_hours <= 24:
+        return -(age_hours - 18.0) * 1.5
+    return -9.0 - (age_hours - 24.0) * 0.5
+
+
+def _select_news_candidates(candidates: list[dict], max_items: int = 5) -> list[dict]:
+    """依分數選新聞；24 小時內候選足夠時，完全排除更舊的新聞。"""
+    recent_24 = [c for c in candidates if c["ageHours"] <= 24]
+    pool = recent_24 if len(recent_24) >= max_items else list(candidates)
+    pool.sort(key=lambda x: (x["score"], x["ts"]), reverse=True)
+
+    selected = []
+    selected_links = set()
+    for tag, _ in RSS_QUERIES:
+        for item in [c for c in pool if c["tag"] == tag]:
+            if any(_is_similar_title(item["title"], sel["title"]) for sel in selected):
+                continue
+            selected.append({k: item[k] for k in ("tag", "title", "source", "publishedAt", "link")})
+            selected_links.add(item["link"])
+            break
+    for item in pool:
+        if len(selected) >= max_items:
+            break
+        if item["link"] in selected_links or any(_is_similar_title(item["title"], sel["title"]) for sel in selected):
+            continue
+        selected.append({k: item[k] for k in ("tag", "title", "source", "publishedAt", "link")})
+        selected_links.add(item["link"])
+    return selected
+
+
 def fetch_rss_news(now_tst: datetime, max_items: int = 5) -> list[dict]:
     candidates = []
     for tag, query in RSS_QUERIES:
@@ -303,7 +341,7 @@ def fetch_rss_news(now_tst: datetime, max_items: int = 5) -> list[dict]:
             if not clean_title:
                 continue
             kw_score = sum(w for kw, w in NEWS_KEYWORDS if kw.lower() in clean_title.lower())
-            freshness = max(0.0, 48.0 - max(0.0, age_hours)) * 0.15
+            freshness = _news_age_adjustment(age_hours)
             candidates.append({
                 "tag": tag,
                 "title": clean_title,
@@ -315,27 +353,9 @@ def fetch_rss_news(now_tst: datetime, max_items: int = 5) -> list[dict]:
                 "ts": dt_tst.timestamp(),
             })
 
-    recent_48 = [c for c in candidates if c["ageHours"] <= 48]
-    pool = recent_48 if len(recent_48) >= 3 else candidates
-    pool.sort(key=lambda x: (x["score"], x["ts"]), reverse=True)
+    return _select_news_candidates(candidates, max_items=max_items)
 
-    selected = []
-    selected_links = set()
-    for tag, _ in RSS_QUERIES:
-        for item in [c for c in pool if c["tag"] == tag]:
-            if any(_is_similar_title(item["title"], s["title"]) for s in selected):
-                continue
-            selected.append({k: item[k] for k in ("tag", "title", "source", "publishedAt", "link")})
-            selected_links.add(item["link"])
-            break
-    for item in pool:
-        if len(selected) >= max_items:
-            break
-        if item["link"] in selected_links or any(_is_similar_title(item["title"], s["title"]) for s in selected):
-            continue
-        selected.append({k: item[k] for k in ("tag", "title", "source", "publishedAt", "link")})
-        selected_links.add(item["link"])
-    return selected
+
 def _third_wednesday(year: int, month: int) -> date:
     days_in_month = calendar.monthrange(year, month)[1]
     weds = [date(year, month, d) for d in range(1, days_in_month + 1) if date(year, month, d).weekday() == 2]
@@ -514,12 +534,15 @@ def build_four_dimensions(twii: dict, us_markets: list[dict], market_as_of: str)
     out = {}
     for k in ("macro", "valuation", "chips"):
         src = manual.get(k) or default_manual[k]
+        as_of = src.get("asOfDate", "2026-12-02")
         out[k] = {
             "status": src.get("status", "neutral"),
             "label": strip_dashes(src.get("label", "待校準")),
             "summary": strip_dashes(src.get("summary", "")),
             "mode": "manual",
-            "asOfDate": src.get("asOfDate", "2026-12-02"),
+            "asOfDate": as_of,
+            "calibrationDate": src.get("calibrationDate", as_of),
+            "source": src.get("source", "人工校準（data/four_dimensions_manual.json）"),
             "staleAfterDays": int(src.get("staleAfterDays", 7)),
         }
 
@@ -529,6 +552,8 @@ def build_four_dimensions(twii: dict, us_markets: list[dict], market_as_of: str)
         "summary": strip_dashes(tech_summary),
         "mode": "auto",
         "asOfDate": market_as_of,
+        "calibrationDate": market_as_of,
+        "source": "TA-Calc / Yahoo Finance",
         "staleAfterDays": 3,
     }
     return out
@@ -599,11 +624,104 @@ def localize_prompt_context(raw_ctx: dict) -> dict:
                 "收盤價": v.get("close"),
                 "最高": v.get("high"),
                 "最低": v.get("low"),
+                "漲跌點數": v.get("diff"),
                 "漲跌幅百分比": v.get("diffRate"),
+                "資料日": v.get("date"),
+                "時間": v.get("time"),
             }
         else:
             localized[zh_key] = v
     return localized
+
+
+# --- AI 摘要數字守衛 ---
+_CN_NUMERAL = "零一二三四五六七八九十百千萬億兩點"
+_CN_POINT_RE = re.compile(rf"[{_CN_NUMERAL}]{{2,}}點")
+_CN_PCT_RE = re.compile(rf"百分之[{_CN_NUMERAL}]+")
+_ARABIC_NUM = r"[+-]?\d[\d,]*(?:\.\d+)?"
+_NIGHT_DIFF_RE = re.compile(
+    rf"夜盤[^。；，,]{{0,12}}?(大漲|上漲|漲|大跌|下跌|跌)\s*({_ARABIC_NUM})\s*點"
+)
+_NIGHT_CLOSE_RE = re.compile(
+    rf"夜盤收\s*({_ARABIC_NUM})(?:\s*[（(]\s*({_ARABIC_NUM})\s*(?:點|/))?"
+)
+_TWII_CLOSE_RE = re.compile(
+    rf"(?:加權(?:指數)?|大盤)[^。；，,]{{0,10}}?(?:收盤價在|收盤|收|站回|站上)\s*({_ARABIC_NUM})\s*點"
+)
+
+
+def _to_float(text: str) -> float:
+    return float(str(text).replace(",", ""))
+
+
+def _find_repeated_phrase(text: str, min_len: int = 8) -> str | None:
+    """偵測同一段文字內重複出現的實質片語。"""
+    norm = re.sub(r"[^0-9A-Za-z\u4e00-\u9fff]+", "", text or "")
+    seen: dict[str, int] = {}
+    for i in range(len(norm) - min_len + 1):
+        frag = norm[i : i + min_len]
+        if frag.isdigit():
+            continue
+        if frag in seen and i >= seen[frag] + min_len:
+            return frag
+        seen.setdefault(frag, i)
+    return None
+
+
+def summary_guard_errors(summary: dict, brief_core: dict) -> list[str]:
+    """交叉驗算摘要數字與結構化資料；回傳錯誤清單，空清單代表通過。"""
+    errors: list[str] = []
+    if not isinstance(summary, dict):
+        return ["summary is not an object"]
+    texts = [str(c) for c in (summary.get("catalysts") or [])]
+    for k in ("coreReminder", "satelliteReminder"):
+        if summary.get(k):
+            texts.append(str(summary[k]))
+    tx = brief_core.get("taifexNight") or {}
+    twii = brief_core.get("twii") or {}
+    tx_diff = tx.get("diff")
+    tx_close = tx.get("close")
+    twii_price = twii.get("price")
+    for text in texts:
+        if _CN_POINT_RE.search(text) or _CN_PCT_RE.search(text):
+            errors.append(f"summary uses Chinese-numeral market numbers: {text[:60]}")
+        repeated = _find_repeated_phrase(text)
+        if repeated:
+            errors.append(f"summary repeats phrase '{repeated}': {text[:60]}")
+        if tx_diff is not None:
+            for direction, num in _NIGHT_DIFF_RE.findall(text):
+                claimed = _to_float(num)
+                if direction in ("大跌", "下跌", "跌"):
+                    claimed = -abs(claimed)
+                if abs(claimed - float(tx_diff)) > 0.5:
+                    errors.append(
+                        f"summary night-session diff {claimed:g} != taifexNight.diff {float(tx_diff):g}"
+                    )
+        if tx_close is not None:
+            for close_num, diff_num in _NIGHT_CLOSE_RE.findall(text):
+                if abs(_to_float(close_num) - float(tx_close)) > 0.5:
+                    errors.append(
+                        f"summary night-session close {_to_float(close_num):g} != taifexNight.close {float(tx_close):g}"
+                    )
+                if diff_num and tx_diff is not None and abs(_to_float(diff_num) - float(tx_diff)) > 0.5:
+                    errors.append(
+                        f"summary night-session diff {_to_float(diff_num):g} != taifexNight.diff {float(tx_diff):g}"
+                    )
+        if twii_price:
+            for num in _TWII_CLOSE_RE.findall(text):
+                if abs(_to_float(num) - float(twii_price)) > 1.0:
+                    errors.append(
+                        f"summary TAIEX close {_to_float(num):g} != twii.price {float(twii_price):g}"
+                    )
+    return errors
+
+
+def _sanitize_news_title_for_summary(title: str) -> str:
+    """規則摘要引用新聞標題前，剝除標題中的漲跌點數宣稱。"""
+    cleaned = re.sub(rf"(大漲|上漲|大跌|下跌|漲|跌)\s*{_ARABIC_NUM}\s*點", r"\1", title or "")
+    cleaned = re.sub(rf"[{_CN_NUMERAL}]{{2,}}點", "", cleaned)
+    return re.sub(r"\s{2,}", " ", cleaned).strip()
+
 
 
 def build_rule_summary(brief_core: dict, news: list[dict], events: list[dict]) -> dict:
@@ -644,13 +762,13 @@ def build_rule_summary(brief_core: dict, news: list[dict], events: list[dict]) -
 
     if events and news:
         ev0, nw0 = events[0], news[0]
-        cat3 = f"事件與新聞催化：最近焦點為 {ev0['countdown']}（{ev0['dateLabel']}）{ev0['title']}；隔夜焦點新聞追蹤【{nw0['source']}】{nw0['title']}。"
+        cat3 = f"事件與新聞催化：最近焦點為 {ev0['countdown']}（{ev0['dateLabel']}）{ev0['title']}；隔夜焦點新聞追蹤【{nw0['source']}】{_sanitize_news_title_for_summary(nw0['title'])}。"
     elif events:
         ev0 = events[0]
         cat3 = f"事件節點倒數：最近重大節點為 {ev0['countdown']}（{ev0['dateLabel']}）{ev0['title']}（{ev0['note']}）。"
     elif news:
         nw0 = news[0]
-        cat3 = f"隔夜新聞脈動：近兩週無重大總經排程，盤前焦點鎖定【{nw0['source']}】{nw0['title']}。"
+        cat3 = f"隔夜新聞脈動：近兩週無重大總經排程，盤前焦點鎖定【{nw0['source']}】{_sanitize_news_title_for_summary(nw0['title'])}。"
     else:
         cat3 = "消息面平靜：近期無重大排程事件，開盤回歸量價與關鍵點位紀律。"
 
@@ -692,7 +810,7 @@ def try_gemini_summary(brief_core: dict, news: list[dict], events: list[dict]) -
         "twii": brief_core.get("twii"),
         "usMarkets": [{"名稱": m["label"], "價格": m["price"], "漲跌幅百分比": m["changePct"]} for m in (brief_core.get("usMarkets") or [])],
         "upcomingEvents": [{"日期": e["date"], "標題": e["title"], "倒數": e["countdown"]} for e in events],
-        "newsHeadlines": [{"分類": n["tag"], "來源": n["source"], "標題": n["title"]} for n in news],
+        "newsHeadlines": [{"分類": n["tag"], "來源": n["source"], "發布時間": n.get("publishedAt", ""), "標題": n["title"]} for n in news],
     }
     zh_context = localize_prompt_context(raw_context)
 
@@ -702,7 +820,12 @@ def try_gemini_summary(brief_core: dict, news: list[dict], events: list[dict]) -
         "1. 只能引用 JSON 內實際出現的數字、事件與新聞，絕對不可編造未提供的數值或消息。"
         "2. 禁止使用任何英文駝峰或底線程式碼欄位名（例如禁止出現 nearestSupport、firstTargetUp 等字樣），一律使用中文名稱。"
         "3. 禁止使用任何破折號（包含 — 與 –），改用冒號或頓號分隔。"
-        "4. 回傳格式必須是單一 JSON 物件，欄位為："
+        "4. 所有價格、點數與百分比一律使用阿拉伯數字（例如 40,075、+1,538 點、+3.99%），"
+        "嚴禁中文數字（例如九三五點、百分之八點六五）。"
+        "5. 新聞標題僅供背景參考，嚴禁引用新聞標題中的點數或價格；"
+        "夜盤漲跌點數只能使用 JSON 中台指期夜盤的漲跌點數欄位。"
+        "6. 同一片語或句子不得重複出現。"
+        "7. 回傳格式必須是單一 JSON 物件，欄位為："
         "catalysts（固定 3 條字串陣列，分別涵蓋隔夜美股半導體／夜盤、台股技術結構、近期事件與新聞催化）、"
         "coreReminder（1 句給 0050／00685L 核心長線倉的提醒）、"
         "satelliteReminder（1 句給衛星短線操作關鍵線與目標點位的提醒）。\n\n"
@@ -741,6 +864,10 @@ def try_gemini_summary(brief_core: dict, news: list[dict], events: list[dict]) -
             leaks = find_leaked_tokens("\n".join(cand["catalysts"] + [cand["coreReminder"], cand["satelliteReminder"]]))
             if leaks:
                 print(f"Gemini {model} leaked tokens {leaks}, fallback")
+                continue
+            guard_errors = summary_guard_errors(cand, brief_core)
+            if guard_errors:
+                print(f"Gemini {model} summary guard failed {guard_errors}, fallback to rule summary")
                 continue
             return cand
         except Exception as err:
@@ -854,6 +981,11 @@ def validate_and_sanitize(brief: dict, html_text: str | None = None) -> dict:
             raise ValueError(f"Empty label/summary in fourDimensions.{dk}")
         if not DATE_ISO_RE.match(str(d.get("asOfDate", ""))):
             raise ValueError(f"Invalid asOfDate in fourDimensions.{dk}: {d.get('asOfDate')}")
+        if d.get("mode") == "manual":
+            if not str(d.get("source", "")).strip():
+                raise ValueError(f"Missing calibration source in fourDimensions.{dk}")
+            if not DATE_ISO_RE.match(str(d.get("calibrationDate", ""))):
+                raise ValueError(f"Invalid calibrationDate in fourDimensions.{dk}: {d.get('calibrationDate')}")
 
     pb = brief.get("playbook")
     if not isinstance(pb, dict) or not str(pb.get("regime", "")).strip():
@@ -881,6 +1013,26 @@ def validate_and_sanitize(brief: dict, html_text: str | None = None) -> dict:
         if ev_date < brief_date:
             raise ValueError(f"Expired event detected in events[{idx}]: {ev_date} < {brief_date} ({ev.get('title')})")
 
+    guard_errors = summary_guard_errors(brief.get("summary") or {}, brief)
+    if guard_errors:
+        raise ValueError(f"Quality gate blocked inconsistent summary: {guard_errors}")
+
+    tx_day = brief.get("taifexDay")
+    tx_day_date = _parse_market_date((tx_day or {}).get("date"))
+    market_date = _parse_market_date(meta["marketAsOfDate"])
+    twii_obj = brief.get("twii") or {}
+    if (
+        _is_spot_quote(tx_day)
+        and tx_day_date is not None
+        and market_date is not None
+        and market_date < tx_day_date
+        and not twii_obj.get("isStale")
+    ):
+        raise ValueError(
+            f"Market date regression: marketAsOfDate {meta['marketAsOfDate']} "
+            f"< taifexDay spot date {tx_day_date.isoformat()} without isStale flag"
+        )
+
     leaks = []
     for s in _collect_user_facing_strings(brief):
         leaks.extend(find_leaked_tokens(s))
@@ -901,6 +1053,136 @@ def atomic_write_text(target: Path, content: str) -> None:
     except Exception:
         tmp_path.unlink(missing_ok=True)
         raise
+
+
+# --- 日期防倒退（Monotonic Guard） ---
+def _parse_market_date(value) -> date | None:
+    text = str(value or "").strip()
+    for fmt in ("%Y-%m-%d", "%Y%m%d"):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _is_spot_quote(tx_day: dict | None) -> bool:
+    if not tx_day:
+        return False
+    return str(tx_day.get("symbolId", "")).endswith("-S") or "現貨" in str(tx_day.get("name", ""))
+
+
+def _load_existing_brief() -> dict:
+    try:
+        if JSON_OUT.exists():
+            loaded = json.loads(JSON_OUT.read_text(encoding="utf-8"))
+            return loaded if isinstance(loaded, dict) else {}
+    except Exception:
+        pass
+    return {}
+
+
+def apply_date_monotonic_guard(
+    twii_data: dict,
+    etf_items: list[dict],
+    tx_day: dict | None,
+    existing_brief: dict | None = None,
+    reference_date: date | None = None,
+) -> tuple[dict, list[dict], dict]:
+    """防止清晨抓到舊 K 棒讓市場基準日倒退。
+
+    順序：(1) 期交所現貨（taifexDay）日期較新且為已收盤日，採其收盤補齊
+    加權日線；(2) 仍比現有 daily_brief.json 舊，保留現有較新值並標 isStale；
+    (3) ETF 比現有值舊則保留現有值，落後現貨日期則標 isStale。
+    回傳 (twii_data, etf_items, guard_info)，不修改傳入物件的巢狀 bars 以外欄位以外的狀態。
+    """
+    existing = existing_brief or {}
+    info: dict = {"twiiIsStale": False, "twiiCorrectedFromTaifexDay": False, "etfStaleTickers": []}
+    twii_data = dict(twii_data or {})
+    bars = [dict(b) for b in (twii_data.get("bars") or [])]
+    twii_data["bars"] = bars
+    twii_date = _parse_market_date(twii_data.get("lastDate"))
+    tx_date = _parse_market_date((tx_day or {}).get("date"))
+    existing_twii = existing.get("twii") or {}
+    existing_twii_date = _parse_market_date(existing_twii.get("date")) or _parse_market_date(
+        (existing.get("meta") or {}).get("marketAsOfDate")
+    )
+
+    # (1) 以期交所現貨收盤補齊較新的加權日線（僅限已收盤的日期，避免盤中誤用）
+    if (
+        _is_spot_quote(tx_day)
+        and tx_date is not None
+        and float(tx_day.get("close") or 0) > 0
+        and (twii_date is None or tx_date > twii_date)
+        and (reference_date is None or tx_date < reference_date)
+    ):
+        close = float(tx_day["close"])
+        ref = float(tx_day.get("ref") or 0)
+        high = max(float(tx_day.get("high") or 0), close)
+        bar = {"date": tx_date.isoformat(), "open": close, "high": high, "low": close, "close": close}
+        if bars and _parse_market_date(bars[-1].get("date")) == tx_date:
+            bars[-1] = bar
+        else:
+            bars.append(bar)
+        twii_data.update({
+            "price": round(close, 2),
+            "change": round(float(tx_day.get("diff") or (close - ref if ref else 0)), 2),
+            "changePct": round(float(tx_day.get("diffRate") or 0), 2),
+            "lastDate": tx_date.isoformat(),
+        })
+        twii_date = tx_date
+        info["twiiCorrectedFromTaifexDay"] = True
+
+    # (2) 仍比現有早報舊：保留現有較新值並標記延遲，嚴禁開倒車
+    if existing_twii_date is not None and (twii_date is None or twii_date < existing_twii_date):
+        if existing_twii.get("price"):
+            price = float(existing_twii["price"])
+            if not bars or _parse_market_date(bars[-1].get("date")) != existing_twii_date:
+                bars.append({
+                    "date": existing_twii_date.isoformat(),
+                    "open": price, "high": price, "low": price, "close": price,
+                })
+            twii_data.update({
+                "price": price,
+                "change": float(existing_twii.get("change") or 0),
+                "changePct": float(existing_twii.get("changePct") or 0),
+                "lastDate": existing_twii_date.isoformat(),
+            })
+            twii_date = existing_twii_date
+        info["twiiIsStale"] = True
+    elif tx_date is not None and twii_date is not None and twii_date < tx_date:
+        # 無法補齊（非現貨或盤中）且落後期交所日期：明示延遲而非假裝即時
+        info["twiiIsStale"] = True
+
+    # (3) ETF：比現有指標舊則保留現有值；落後現貨日期標 isStale
+    existing_metrics = {
+        str(m.get("ticker")): m for m in (existing.get("metrics") or []) if isinstance(m, dict)
+    }
+    guarded_etfs = []
+    for etf in etf_items or []:
+        etf = dict(etf)
+        item = dict(etf.get("item") or {})
+        etf["item"] = item
+        item_date = _parse_market_date(item.get("lastDate"))
+        prev = existing_metrics.get(str(etf.get("ticker"))) or {}
+        prev_date = _parse_market_date(prev.get("asOfDate"))
+        if prev_date is not None and (item_date is None or item_date < prev_date) and prev.get("value") is not None:
+            item.update({
+                "price": prev["value"],
+                "changePct": prev.get("changePct"),
+                "lastDate": prev_date.isoformat(),
+                "isStale": True,
+            })
+            item_date = prev_date
+            info["etfStaleTickers"].append(etf.get("ticker"))
+        elif tx_date is not None and item_date is not None and item_date < tx_date:
+            item["isStale"] = True
+            info["etfStaleTickers"].append(etf.get("ticker"))
+        guarded_etfs.append(etf)
+
+    twii_data["isStale"] = info["twiiIsStale"]
+    return twii_data, guarded_etfs, info
+
 
 
 def build_brief() -> dict:
@@ -930,6 +1212,12 @@ def build_brief() -> dict:
 
     tx_night = fetch_taifex_tx("1")
     tx_day = fetch_taifex_tx("0")
+
+    twii_data, etf_items, date_guard = apply_date_monotonic_guard(
+        twii_data, etf_items, tx_day,
+        existing_brief=_load_existing_brief(),
+        reference_date=now_tst.date(),
+    )
 
     bars = twii_data["bars"] if twii_data else []
     closes = [b["close"] for b in bars]
@@ -1017,6 +1305,8 @@ def build_brief() -> dict:
         "rsi14": rsi14,
         "rsiNote": rsi_note,
         "macd": macd,
+        "isStale": bool(date_guard.get("twiiIsStale")),
+        "source": "期交所現貨（日期防倒退補齊）" if date_guard.get("twiiCorrectedFromTaifexDay") else "TWSE / Yahoo Finance",
     }
 
     brief_date = now_tst.strftime("%Y-%m-%d")
@@ -1024,14 +1314,14 @@ def build_brief() -> dict:
     pdf_rel = f"reports/daily/{brief_date}.pdf"
 
     metrics = [
-        {"id": "taiex", "label": "加權指數收盤", "ticker": "TAIEX", "timeframe": "日線", "asOfDate": market_as_of, "value": twii_obj["price"], "unit": "點", "changePct": twii_obj["changePct"], "source": "TWSE / Yahoo Finance"},
+        {"id": "taiex", "label": "加權指數收盤", "ticker": "TAIEX", "timeframe": "日線", "asOfDate": market_as_of, "value": twii_obj["price"], "unit": "點", "changePct": twii_obj["changePct"], "source": twii_obj["source"], "isStale": twii_obj["isStale"]},
         {"id": "taiex_rsi14", "label": "大盤日線強弱指標", "ticker": "TAIEX", "timeframe": "日線", "asOfDate": market_as_of, "value": rsi14, "unit": "", "changePct": None, "source": "TA-Calc"},
     ]
     if tx_night:
         metrics.append({"id": "tx_night", "label": "台指期夜盤收盤", "ticker": tx_night["symbolId"], "timeframe": "夜盤", "asOfDate": brief_date, "value": round(tx_night["close"]), "unit": "點", "changePct": tx_night["diffRate"], "source": "期交所夜盤"})
     for etf in etf_items:
         it = etf["item"]
-        metrics.append({"id": f"etf_{etf['ticker'].lower()}", "label": etf["label"], "ticker": etf["ticker"], "timeframe": "日線", "asOfDate": it["lastDate"] or market_as_of, "value": it["price"], "unit": etf["unit"], "changePct": it["changePct"], "source": "TWSE / Yahoo Finance"})
+        metrics.append({"id": f"etf_{etf['ticker'].lower()}", "label": etf["label"], "ticker": etf["ticker"], "timeframe": "日線", "asOfDate": it["lastDate"] or market_as_of, "value": it["price"], "unit": etf["unit"], "changePct": it["changePct"], "source": "TWSE / Yahoo Finance", "isStale": bool(it.get("isStale"))})
     for m in us_markets:
         metrics.append({"id": f"us_{m['ticker'].lower().replace('/', '_')}", "label": m["label"], "ticker": m["ticker"], "timeframe": "日線", "asOfDate": m["date"] or market_as_of, "value": m["price"], "unit": m["unit"], "changePct": m["changePct"], "source": "Yahoo Finance"})
 
@@ -1065,6 +1355,10 @@ def build_brief() -> dict:
     news = fetch_rss_news(now_tst, max_items=5)
     upcoming_events = build_upcoming_events(now_tst.date(), horizon_days=14)
     summary = try_gemini_summary(brief, news, upcoming_events) or build_rule_summary(brief, news, upcoming_events)
+    guard_errors = summary_guard_errors(summary, brief)
+    if guard_errors:
+        print(f"Summary guard failed {guard_errors}, downgrading to rule summary")
+        summary = build_rule_summary(brief, news, upcoming_events)
     brief["events"] = upcoming_events
     brief["upcomingEvents"] = upcoming_events
     brief["summary"] = summary
