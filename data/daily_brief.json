@@ -2,12 +2,12 @@
   "schemaVersion": "2.0.0",
   "meta": {
     "briefDate": "2026-12-18",
-    "generatedAt": "2026-12-18T05:48:43+08:00",
+    "generatedAt": "2026-12-18T08:30:27+08:00",
     "marketAsOfDate": "2026-12-16",
     "sourceLabel": "期交所夜盤 / Yahoo Finance / Google News",
     "pdfPath": "reports/daily/2026-12-18.pdf"
   },
-  "generatedAt": "2026-12-18 05:48:43 TST",
+  "generatedAt": "2026-12-18 08:30:27 TST",
   "tradeDate": "2026-12-18",
   "headline": "台指期夜盤收 40,075（+1538 / +3.99%） ｜ 費半 +8.65%",
   "anchorLabel": "臺指期017夜盤",
@@ -52,20 +52,7 @@
     "date": "20261217",
     "time": "045952"
   },
-  "taifexDay": {
-    "symbolId": "TXF-S",
-    "name": "臺指現貨",
-    "open": 0.0,
-    "high": 38411.45,
-    "low": 0.0,
-    "close": 38267.23,
-    "ref": 36866.52,
-    "diff": 1400.71,
-    "diffRate": 3.8,
-    "volume": 0,
-    "date": "20261217",
-    "time": "133315"
-  },
+  "taifexDay": null,
   "twii": {
     "price": 36866.52,
     "change": 764.46,
@@ -81,7 +68,9 @@
       "dea": -1292.41,
       "hist": -169.93,
       "status": "零軸下偏空整理"
-    }
+    },
+    "isStale": false,
+    "source": "TWSE / Yahoo Finance"
   },
   "usMarkets": [
     {
@@ -129,10 +118,10 @@
       "ticker": "USD/TWD",
       "label": "美元兌台幣",
       "unit": "元",
-      "price": 33.11,
-      "change": 0.0,
-      "changePct": 0.01,
-      "date": "2026-12-17"
+      "price": 33.06,
+      "change": -0.01,
+      "changePct": -0.02,
+      "date": "2026-12-18"
     }
   ],
   "metrics": [
@@ -145,7 +134,8 @@
       "value": 36866.52,
       "unit": "點",
       "changePct": 2.12,
-      "source": "TWSE / Yahoo Finance"
+      "source": "TWSE / Yahoo Finance",
+      "isStale": false
     },
     {
       "id": "taiex_rsi14",
@@ -178,7 +168,8 @@
       "value": 86.5,
       "unit": "元",
       "changePct": 1.76,
-      "source": "TWSE / Yahoo Finance"
+      "source": "TWSE / Yahoo Finance",
+      "isStale": false
     },
     {
       "id": "etf_00631l",
@@ -189,7 +180,8 @@
       "value": 22.0,
       "unit": "元",
       "changePct": 4.02,
-      "source": "TWSE / Yahoo Finance"
+      "source": "TWSE / Yahoo Finance",
+      "isStale": false
     },
     {
       "id": "etf_00685l",
@@ -200,7 +192,8 @@
       "value": 7.11,
       "unit": "元",
       "changePct": 4.1,
-      "source": "TWSE / Yahoo Finance"
+      "source": "TWSE / Yahoo Finance",
+      "isStale": false
     },
     {
       "id": "us_sox",
@@ -251,10 +244,10 @@
       "label": "美元兌台幣",
       "ticker": "USD/TWD",
       "timeframe": "日線",
-      "asOfDate": "2026-12-17",
-      "value": 33.11,
+      "asOfDate": "2026-12-18",
+      "value": 33.06,
       "unit": "元",
-      "changePct": 0.01,
+      "changePct": -0.02,
       "source": "Yahoo Finance"
     }
   ],
@@ -265,6 +258,8 @@
       "summary": "美股費半反彈帶動風險偏好回溫，惟美債殖利率與匯率 33.09 元仍須留意。",
       "mode": "manual",
       "asOfDate": "2026-12-17",
+      "calibrationDate": "2026-12-17",
+      "source": "人工校準（data/four_dimensions_manual.json）",
       "staleAfterDays": 7
     },
     "valuation": {
@@ -273,6 +268,8 @@
       "summary": "加權站回 38,267 點，大盤估值仍處歷史相對高檔，正二不宜單筆追高。",
       "mode": "manual",
       "asOfDate": "2026-12-17",
+      "calibrationDate": "2026-12-17",
+      "source": "人工校準（data/four_dimensions_manual.json）",
       "staleAfterDays": 7
     },
     "chips": {
@@ -281,6 +278,8 @@
       "summary": "大盤放量上攻 3.80%，後續觀察外資期貨空單回補與投信買盤延續性。",
       "mode": "manual",
       "asOfDate": "2026-12-17",
+      "calibrationDate": "2026-12-17",
+      "source": "人工校準（data/four_dimensions_manual.json）",
       "staleAfterDays": 5
     },
     "technical": {
@@ -289,6 +288,8 @@
       "summary": "加權收 36,866.52 點，月線 38,858、季線 43,561，RSI(14) 為 38.45，MACD 呈零軸下偏空整理。",
       "mode": "auto",
       "asOfDate": "2026-12-16",
+      "calibrationDate": "2026-12-16",
+      "source": "TA-Calc / Yahoo Finance",
       "staleAfterDays": 3
     }
   },
@@ -492,48 +493,48 @@
   "summary": {
     "mode": "gemini",
     "catalysts": [
-      "隔夜美股全面收紅，費城半導體大漲百分之八點六五，台積電ADR強彈百分之七點一，輝達與台積電ADR強彈，帶動台指期夜盤大漲九三五點並站回四萬點大關。",
-      "加權指數先前收盤價在三萬六千八百六十六點五二點，技術狀態處於空方弱勢區，MACD狀態為零軸下偏空整理，多空關鍵線在三萬九千五百七十三點。",
-      "近期事件包含十二月二十七日國發會將公布景氣對策燈號，目前倒數九天。"
+      "美股強勢反彈帶動費城半導體大漲8.65%，台積電ADR勁揚7.1%，推升臺指期夜盤大漲1,538點、漲幅3.99%，收在40,075點並重回4萬大關。",
+      "加權指數前一交易日收在36,866.52點，技術面月線在38,857.78點、季線在43,561.09點，目前RSI指標處於38.45的空方弱勢區，MACD指標呈現零軸下偏空整理。",
+      "近期盤勢關注國發會景氣對策燈號公布事件，倒數9天將於2026-12-27登場。"
     ],
-    "coreReminder": "面對加權指數處於空方弱勢區與零軸下偏空整理的結構，0050與00685L核心長線倉應保持紀律，逢低穩健佈局並嚴控整體曝險比例。",
-    "satelliteReminder": "衛星短線操作應密切關注多空關鍵線三萬九千五百七十三點與最近支撐三萬九千六百七十三點，上檔目標則可關注第一上檔目標四萬一千一百五十一點。"
+    "coreReminder": "面對加權指數處於空方弱勢區與零軸下偏空整理的技術結構，0050與00685L核心長線倉應保持風險意識，以穩健配置因應波動。",
+    "satelliteReminder": "衛星短線操作應密切關注多空關鍵線39,573點與最近支撐39,673點，若盤勢延續夜盤動能，第一上檔目標看41,151點。"
   },
   "news": [
     {
       "tag": "美股／費半",
-      "title": "輝達與台積電ADR強彈！美股全面收紅 台指期夜盤大漲935點",
+      "title": "美股｜輝達回魂！費半再漲8.7％ 道瓊收紅逾千點 台積電ADR勁揚逾7％",
+      "source": "工商時報",
+      "publishedAt": "12/18 06:29",
+      "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE9CckJ3amc3cWJtV0l4dVNKZ2JPbVpBZVNCM2x0S2kwell1cE9xWUZacWZKczlIaDV4NUd5bm13Z3plUUQyclozS3NfRUNfb2xjak5ldGxUSGxqZXdNS2Fv?oc=5"
+    },
+    {
+      "tag": "台指期／台股",
+      "title": "AI股回魂大反彈！輝達飆漲近12% 台指期夜盤飆漲1538點站回4萬大關",
       "source": "知新聞",
-      "publishedAt": "12/17 06:53",
-      "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTFBNN29BZDdpZzJZa0FFNXdkLWhFdzlWR2IzZ250bW90MVR0Y3RBZWxBbzNydFBMSV9hTXVGWEg5MDZqNVNmaDZUQlhpeVJlNDJrd09DVnhCQVk5WWszZXB5eDlBQkEySkJIWGhzTzVDWQ?oc=5"
+      "publishedAt": "12/18 06:51",
+      "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTE4wLW5GaWxhb0dmT0dOU011LVhWY0JLRS1zTHh0Ynp2eWEzN3lRcHhvdU1fNnUzUlplRjZRZHRlM25DcWFaZ1B6TW94akFaSWNOTnYxd3dvMGY3X0w3bkh6MUVvUTJZM1JhQWdZNUVKaw?oc=5"
     },
     {
       "tag": "台指期／台股",
-      "title": "快訊／美股4大指數開紅盤！費半飆近5％ 台指期夜盤站回39K",
-      "source": "TVBS新聞",
-      "publishedAt": "12/17 23:21",
-      "link": "https://news.google.com/rss/articles/CBMiT0FVX3lxTE5VU2Z0dGFqRmYwQ3RmVVFXM0dZbnI4WS1BM2pBbDFsSUhXZ19PNUN4TDFkZFotMUpBZ3lLZ3VsRjU1YTg4R2poRm1scXZmUDQ?oc=5"
-    },
-    {
-      "tag": "總經／聯準會",
-      "title": "科技股強勁反彈領軍！美股全線收紅 美元美債殖利率齊揚",
-      "source": "民視財經網",
-      "publishedAt": "12/17 06:57",
-      "link": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE9iSHZYVkNpaUxOQjBrMmxMRVlqWjJHQm5FRjRMWUZLaDJSeDAxeVBFZjdjWmRvZTVVZGVEbjlZbktlajVNM1Z0T1dkcEZvUWQxTWtWUjFvcUZjdzJQbE1ZZzFHYWdqdw?oc=5"
+      "title": "美股大反攻 輝達狂飆近12％ 費半噴逾8％ 台指期攻上40K 盤後美光「報」雷",
+      "source": "旺得富理財網",
+      "publishedAt": "12/18 08:22",
+      "link": "https://news.google.com/rss/articles/CBMiakFVX3lxTE1PbmNwek9ocERRcDQyTjZoZm9CLTljbmhDUTkxVGpCZXJBZ1JpZU5LanlUN2lVeXNuaV9VMWtVM25wdEtGQ0ZkeG9OWl94UG9SbzU4V2tyNU84NUU5T3M2cDRlck50Z3BWaHc?oc=5"
     },
     {
       "tag": "台指期／台股",
-      "title": "台指期夜盤飆上39K 美股開盤齊揚費半漲近5％",
-      "source": "Yahoo新聞",
-      "publishedAt": "12/17 22:53",
-      "link": "https://news.google.com/rss/articles/CBMipgJBVV95cUxQcEg0bG1YTlBDNDJFRHJldVc4REVibDl3dWR1MlpISzd6R3YwdndmaWxQaDZLREgyenVnbjhVUUdKSk10ZF8xZmEtSktrXzlOZ3RDUUN3cWIzU1ZxeDgzM3FmenltVWJQU3VvdXpEVWxGQmdsZmdkbjNHQl83NHV2dmZtZGY2UmU2NFFDQjM3TVhfZ2x4VVlwbkFNckF6cDB1Rkg1Qld5WmNYRnpOVGpjWkVIMU5HS3hJM3lLd2YtVXE4aFp5WG9mbXptTUpmLU04NldMT29GLWJ4VzNMT20tOV9yQjVwOUx3WlJBQTgyRWpWNF9PVkkxWl9vUUo1bVJOSUp6bm1ZRjJTMEcxWTRtb243X0Nfc2NXejE4MFRXeHR6ZVUybGc?oc=5"
+      "title": "盧特尼克解圍黃仁勳、數度點名台灣！輝達飆近12％ 台指期夜盤破4萬大關| 股市要聞| 股市",
+      "source": "UDN",
+      "publishedAt": "12/18 07:49",
+      "link": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE42bjJ4SDlMVnF3Z0VHRVdIdm9iLUtOTEI1NG5RZGM3aV9IbXNYamk1MWxSNEZWV29kdnQwaHhrV1JyYVVOTFVuSHI5OXVIU01k?oc=5"
     },
     {
-      "tag": "美股／費半",
-      "title": "美股早盤／美光財報盤後開獎！美股四指齊揚「費半噴5%」 輝達強彈8%、夜盤同步收復3萬9",
-      "source": "Yahoo股市",
-      "publishedAt": "12/17 22:49",
-      "link": "https://news.google.com/rss/articles/CBMijwNBVV95cUxQVk5iY0IzLUpZWTF4UVNXT2ozci02a1pqckVzM0V6enlzT2RsLXB0V09Tb2lFR29kYzNicFNPeTNyb0x6NDFKN3pRNWtXYlNRZ3RvZlJPYkE5c2R2NkZOVGFJalhnRDc5YjlqR3ppN0czQkcxbTJJUWQ3aldFN0tMaHN4d1dxVUpqWkpsM2ZUZ2M2NWdRY3hkSnhfa1hYemJFWkZsNmZXYnZuRDRhQWdCZXhlZnYzSHBNQ0wxQ1k1MkFLTDhXVWtFblVMX1p3VUpkUGZDTktYbzkyN0RBWE9hNThMVFJCOW9SZzNjWHRjenJsZFVURUZVS2RtVS00eHFwMnFPUXRWRkpabTBTbWE3MjBiT3lpb1ZNeEthelY2ZFRLVVFXdGdqbXotR3lNODluXzdCRFU4MkFlY2xqMmJtVDN3THZ5VnBkQzZEcG15N0w0bFRGemdGM2pWYkpzUEdpajI5TkFBandEeV84bmF5NHo2SU9vYzh4elZ2VU9qMUN3TEpHRVhHV0NYb21NZDA?oc=5"
+      "tag": "台指期／台股",
+      "title": "輝達股價大漲11.9%，台指期夜盤上漲1,538點-CMoney研究員發文",
+      "source": "CMoney投資網誌",
+      "publishedAt": "12/18 07:16",
+      "link": "https://news.google.com/rss/articles/CBMiigFBVV95cUxNWmtDLXlKNG5tMlB6cTFGUEdES2tSVGFMazBNdlZ6RlE3V0F5Sk5Ic3lVVnRzaWI5WGl5cDVrOVFEU2diUHYyRG5VcDRubW5kaVBpTTk3ZUFHUWdRMFBsWjROdEVUdGthNmEtSkpYOG1jV0xrdGNUTk1pTjc2OVh2SVA5RlhhVmo2Rmc?oc=5"
     }
   ]
 }
