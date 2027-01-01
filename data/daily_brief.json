@@ -1,68 +1,44 @@
 {
   "schemaVersion": "2.0.0",
   "meta": {
-    "briefDate": "2027-01-01",
-    "generatedAt": "2027-01-01T05:48:49+08:00",
+    "briefDate": "2027-01-02",
+    "generatedAt": "2027-01-02T05:49:12+08:00",
     "marketAsOfDate": "2026-12-31",
     "sourceLabel": "期交所夜盤 / Yahoo Finance / Google News",
-    "pdfPath": "reports/daily/2027-01-01.pdf"
+    "pdfPath": "reports/daily/2027-01-02.pdf"
   },
-  "generatedAt": "2027-01-01 05:48:49 TST",
-  "tradeDate": "2027-01-01",
-  "headline": "台指期夜盤收 38,366（-509 / -1.31%） ｜ 費半 -1.60%",
-  "anchorLabel": "臺指期017夜盤",
-  "anchorClose": 38366.0,
-  "keyLine": 38491,
+  "generatedAt": "2027-01-02 05:49:12 TST",
+  "tradeDate": "2027-01-02",
+  "headline": "加權前日收 38,835.27 ｜ 費半 -1.60%",
+  "anchorLabel": "加權現貨（夜盤備援）",
+  "anchorClose": 38835.27,
+  "keyLine": 38788,
   "keyLineNote": "站上看多、跌破看空，今日先看這條線守不守得住",
   "supports": [
     34848,
-    36964,
-    37515,
     37758,
-    37940
+    37988,
+    38239,
+    38537,
+    38657,
+    38788
   ],
   "pressures": [
-    38491,
-    38657,
-    38916,
-    39467,
+    39086,
+    39337,
     39556,
-    39892,
+    39635,
     40624,
     42014,
     42467,
-    44539
+    44539,
+    47175,
+    49969
   ],
-  "firstTargetUp": 39467,
-  "firstTargetDown": 37515,
-  "taifexNight": {
-    "symbolId": "TXFA7-M",
-    "name": "臺指期017",
-    "open": 38780.0,
-    "high": 39041.0,
-    "low": 38065.0,
-    "close": 38366.0,
-    "ref": 38875.0,
-    "diff": -509.0,
-    "diffRate": -1.31,
-    "volume": 25859,
-    "date": "20261231",
-    "time": "050000"
-  },
-  "taifexDay": {
-    "symbolId": "TXF-S",
-    "name": "臺指現貨",
-    "open": 38903.94,
-    "high": 39039.16,
-    "low": 38490.02,
-    "close": 38835.27,
-    "ref": 39075.91,
-    "diff": -240.64,
-    "diffRate": -0.62,
-    "volume": 0,
-    "date": "20261231",
-    "time": "133315"
-  },
+  "firstTargetUp": 39337,
+  "firstTargetDown": 38239,
+  "taifexNight": null,
+  "taifexDay": null,
   "twii": {
     "price": 38835.27,
     "change": -240.64,
@@ -79,8 +55,8 @@
       "hist": 288.07,
       "status": "零軸下反彈黃金交叉"
     },
-    "isStale": false,
-    "source": "期交所現貨（日期防倒退補齊）"
+    "isStale": true,
+    "source": "TWSE / Yahoo Finance"
   },
   "usMarkets": [
     {
@@ -128,9 +104,9 @@
       "ticker": "USD/TWD",
       "label": "美元兌台幣",
       "unit": "元",
-      "price": 33.12,
-      "change": 0.12,
-      "changePct": 0.35,
+      "price": 33.07,
+      "change": 0.06,
+      "changePct": 0.18,
       "date": "2026-12-31"
     }
   ],
@@ -144,8 +120,8 @@
       "value": 38835.27,
       "unit": "點",
       "changePct": -0.62,
-      "source": "期交所現貨（日期防倒退補齊）",
-      "isStale": false
+      "source": "TWSE / Yahoo Finance",
+      "isStale": true
     },
     {
       "id": "taiex_rsi14",
@@ -159,25 +135,14 @@
       "source": "TA-Calc"
     },
     {
-      "id": "tx_night",
-      "label": "台指期夜盤收盤",
-      "ticker": "TXFA7-M",
-      "timeframe": "夜盤",
-      "asOfDate": "2027-01-01",
-      "value": 38366,
-      "unit": "點",
-      "changePct": -1.31,
-      "source": "期交所夜盤"
-    },
-    {
       "id": "etf_0050",
       "label": "元大台灣 50",
       "ticker": "0050",
       "timeframe": "日線",
-      "asOfDate": "2026-12-30",
-      "value": 91.5,
+      "asOfDate": "2026-12-31",
+      "value": 90.9,
       "unit": "元",
-      "changePct": 0.77,
+      "changePct": -0.66,
       "source": "TWSE / Yahoo Finance",
       "isStale": true
     },
@@ -186,10 +151,10 @@
       "label": "元大台灣 50 正 2",
       "ticker": "00631L",
       "timeframe": "日線",
-      "asOfDate": "2026-12-30",
-      "value": 24.69,
+      "asOfDate": "2026-12-31",
+      "value": 24.22,
       "unit": "元",
-      "changePct": 1.44,
+      "changePct": -1.9,
       "source": "TWSE / Yahoo Finance",
       "isStale": true
     },
@@ -198,10 +163,10 @@
       "label": "群益臺灣加權正 2",
       "ticker": "00685L",
       "timeframe": "日線",
-      "asOfDate": "2026-12-30",
-      "value": 7.93,
+      "asOfDate": "2026-12-31",
+      "value": 7.82,
       "unit": "元",
-      "changePct": 1.02,
+      "changePct": -1.39,
       "source": "TWSE / Yahoo Finance",
       "isStale": true
     },
@@ -255,9 +220,9 @@
       "ticker": "USD/TWD",
       "timeframe": "日線",
       "asOfDate": "2026-12-31",
-      "value": 33.12,
+      "value": 33.07,
       "unit": "元",
-      "changePct": 0.35,
+      "changePct": 0.18,
       "source": "Yahoo Finance"
     }
   ],
@@ -306,99 +271,65 @@
   "playbook": {
     "regime": "空方弱勢整理（反彈遇壓警戒）",
     "watchZone": {
-      "low": 37940,
-      "high": 38491,
+      "low": 38788,
+      "high": 38835,
       "label": "高勝率觀察區",
-      "summary": "回測 37,940 至 38,491 點止跌收腳再切入，盈虧比須達 2 比 1 以上。"
+      "summary": "回測 38,788 至 38,835 點止跌收腳再切入，盈虧比須達 2 比 1 以上。"
     },
     "invalidationLevel": {
-      "price": 37940,
+      "price": 38498,
       "label": "結構失效防守線",
-      "rule": "若帶量跌破 37,940 點且無法於收盤前站回，衛星部位無條件止損、核心檢視降槓桿。"
+      "rule": "若帶量跌破 38,498 點且無法於收盤前站回，衛星部位無條件止損、核心檢視降槓桿。"
     },
     "firstTargetUp": {
-      "price": 39467,
+      "price": 39337,
       "label": "第一上檔目標"
     },
     "summaryBullets": [
-      "多空分水嶺鎖定 38,491 點，站穩才看上檔第一目標 39,467 點。",
-      "高勝率觀察區間為 37,940 至 38,491 點，不於半空中盲目追價。",
-      "結構失效防守線設於 37,940 點，帶量跌破且站不回須依紀律減碼止損。"
+      "多空分水嶺鎖定 38,788 點，站穩才看上檔第一目標 39,337 點。",
+      "高勝率觀察區間為 38,788 至 38,835 點，不於半空中盲目追價。",
+      "結構失效防守線設於 38,498 點，帶量跌破且站不回須依紀律減碼止損。"
     ]
   },
   "radar": {
-    "anchorPrice": 38366.0,
+    "anchorPrice": 38835.27,
     "windowPct": 5.0,
     "nearLevels": [
       {
-        "price": 37515,
-        "distancePct": -2.22,
-        "type": "support",
-        "title": "樞軸第二支撐",
-        "meaning": "盤中弱勢防線",
-        "action": "跌破須嚴守衛星止損"
-      },
-      {
-        "price": 37758,
-        "distancePct": -1.58,
-        "type": "support",
-        "title": "20日斐波 0.618 黃金防線",
-        "meaning": "波段多頭最後支撐防線",
-        "action": "帶量跌破視為結構失效"
-      },
-      {
-        "price": 37940,
-        "distancePct": -1.11,
+        "price": 38537,
+        "distancePct": -0.77,
         "type": "support",
         "title": "樞軸第一支撐",
         "meaning": "短線回測首道承接區",
         "action": "觀察 60 分K止跌收腳反應"
       },
       {
-        "price": 38491,
-        "distancePct": 0.33,
-        "type": "resistance",
-        "title": "多空關鍵樞軸線",
-        "meaning": "今日盤前多空分水嶺",
-        "action": "站穩偏多操作、跌破轉保守防守"
-      },
-      {
         "price": 38657,
-        "distancePct": 0.76,
-        "type": "resistance",
+        "distancePct": -0.46,
+        "type": "support",
         "title": "20日斐波 0.500 中值",
         "meaning": "多空均衡折衷位置",
         "action": "配合量縮止跌評估試單"
       },
       {
-        "price": 38916,
-        "distancePct": 1.43,
+        "price": 38788,
+        "distancePct": -0.12,
+        "type": "support",
+        "title": "多空關鍵樞軸線",
+        "meaning": "今日盤前多空分水嶺",
+        "action": "站穩偏多操作、跌破轉保守防守"
+      },
+      {
+        "price": 39086,
+        "distancePct": 0.65,
         "type": "resistance",
         "title": "樞軸第一壓力",
         "meaning": "短線強勢突破試金石",
         "action": "帶量站穩可觀察回測切入"
-      }
-    ],
-    "farLevels": [
-      {
-        "price": 34848,
-        "distancePct": -9.17,
-        "type": "support",
-        "title": "20日波段前低",
-        "meaning": "近期多方防守底線",
-        "action": "跌破代表短波段結構轉弱"
       },
       {
-        "price": 36964,
-        "distancePct": -3.65,
-        "type": "support",
-        "title": "樞軸第三支撐",
-        "meaning": "極端下殺防守區",
-        "action": "未見止跌結構禁止接刀"
-      },
-      {
-        "price": 39467,
-        "distancePct": 2.87,
+        "price": 39337,
+        "distancePct": 1.29,
         "type": "resistance",
         "title": "樞軸第二壓力（第一上檔目標）",
         "meaning": "今日多方優先滿足目標",
@@ -406,15 +337,49 @@
       },
       {
         "price": 39556,
-        "distancePct": 3.1,
+        "distancePct": 1.86,
         "type": "resistance",
         "title": "20日斐波 0.382 回撤",
         "meaning": "強勢回檔首道支撐",
         "action": "守穩代表多方買盤積極"
+      }
+    ],
+    "farLevels": [
+      {
+        "price": 34848,
+        "distancePct": -10.27,
+        "type": "support",
+        "title": "20日波段前低",
+        "meaning": "近期多方防守底線",
+        "action": "跌破代表短波段結構轉弱"
       },
       {
-        "price": 39892,
-        "distancePct": 3.98,
+        "price": 37758,
+        "distancePct": -2.77,
+        "type": "support",
+        "title": "20日斐波 0.618 黃金防線",
+        "meaning": "波段多頭最後支撐防線",
+        "action": "帶量跌破視為結構失效"
+      },
+      {
+        "price": 37988,
+        "distancePct": -2.18,
+        "type": "support",
+        "title": "樞軸第三支撐",
+        "meaning": "極端下殺防守區",
+        "action": "未見止跌結構禁止接刀"
+      },
+      {
+        "price": 38239,
+        "distancePct": -1.54,
+        "type": "support",
+        "title": "樞軸第二支撐",
+        "meaning": "盤中弱勢防線",
+        "action": "跌破須嚴守衛星止損"
+      },
+      {
+        "price": 39635,
+        "distancePct": 2.06,
         "type": "resistance",
         "title": "樞軸第三壓力",
         "meaning": "極端強勢擴展區",
@@ -422,7 +387,7 @@
       },
       {
         "price": 40624,
-        "distancePct": 5.89,
+        "distancePct": 4.61,
         "type": "resistance",
         "title": "60日斐波 0.618 黃金防線",
         "meaning": "大波段關鍵支撐",
@@ -430,7 +395,7 @@
       },
       {
         "price": 42014,
-        "distancePct": 9.51,
+        "distancePct": 8.19,
         "type": "resistance",
         "title": "60日均線（季線）",
         "meaning": "中期法人趨勢防線",
@@ -438,7 +403,7 @@
       },
       {
         "price": 42467,
-        "distancePct": 10.69,
+        "distancePct": 9.35,
         "type": "resistance",
         "title": "20日波段前高",
         "meaning": "近期密集套牢與解套壓區",
@@ -446,7 +411,7 @@
       },
       {
         "price": 44539,
-        "distancePct": 16.09,
+        "distancePct": 14.69,
         "type": "resistance",
         "title": "20日斐波 1.272 擴展",
         "meaning": "突破前高後第一波段滿足",
@@ -454,7 +419,7 @@
       },
       {
         "price": 47175,
-        "distancePct": 22.96,
+        "distancePct": 21.47,
         "type": "resistance",
         "title": "20日斐波 1.618 擴展",
         "meaning": "強勢主升滿足目標",
@@ -462,7 +427,7 @@
       },
       {
         "price": 49969,
-        "distancePct": 30.24,
+        "distancePct": 28.67,
         "type": "resistance",
         "title": "60日波段高點",
         "meaning": "季線級結構壓力",
@@ -474,8 +439,8 @@
     {
       "date": "2027-01-08",
       "dateLabel": "01/08",
-      "daysLeft": 7,
-      "countdown": "D-7",
+      "daysLeft": 6,
+      "countdown": "D-6",
       "title": "美國 12 月非農就業報告",
       "impact": "high",
       "note": "台北時間 21:30 公布，年初首份就業數據"
@@ -483,8 +448,8 @@
     {
       "date": "2027-01-10",
       "dateLabel": "01/10",
-      "daysLeft": 9,
-      "countdown": "D-9",
+      "daysLeft": 8,
+      "countdown": "D-8",
       "title": "台積電與上市櫃月營收公告截止",
       "impact": "medium",
       "note": "檢視權值股營收年增率與 AI 訂單動能"
@@ -492,8 +457,8 @@
     {
       "date": "2027-01-13",
       "dateLabel": "01/13",
-      "daysLeft": 12,
-      "countdown": "D-12",
+      "daysLeft": 11,
+      "countdown": "D-11",
       "title": "美國 12 月 CPI 消費者物價指數",
       "impact": "high",
       "note": "台北時間 21:30 公布，年初通膨基準"
@@ -503,8 +468,8 @@
     {
       "date": "2027-01-08",
       "dateLabel": "01/08",
-      "daysLeft": 7,
-      "countdown": "D-7",
+      "daysLeft": 6,
+      "countdown": "D-6",
       "title": "美國 12 月非農就業報告",
       "impact": "high",
       "note": "台北時間 21:30 公布，年初首份就業數據"
@@ -512,8 +477,8 @@
     {
       "date": "2027-01-10",
       "dateLabel": "01/10",
-      "daysLeft": 9,
-      "countdown": "D-9",
+      "daysLeft": 8,
+      "countdown": "D-8",
       "title": "台積電與上市櫃月營收公告截止",
       "impact": "medium",
       "note": "檢視權值股營收年增率與 AI 訂單動能"
@@ -521,8 +486,8 @@
     {
       "date": "2027-01-13",
       "dateLabel": "01/13",
-      "daysLeft": 12,
-      "countdown": "D-12",
+      "daysLeft": 11,
+      "countdown": "D-11",
       "title": "美國 12 月 CPI 消費者物價指數",
       "impact": "high",
       "note": "台北時間 21:30 公布，年初通膨基準"
@@ -531,48 +496,48 @@
   "summary": {
     "mode": "gemini",
     "catalysts": [
-      "隔夜美股四大指數與費城半導體全面收黑，台積電 ADR 下跌 0.67%，同步拖累台指期夜盤下跌 509.0 點，收在 38366.0 點。",
-      "台股加權指數目前技術面處於空方弱勢區，月線位於 38497.7 點，MACD 呈現零軸下反彈黃金交叉。",
-      "市場正關注 2027 年 1 月 8 日美國 12 月非農就業報告與 1 月 10 日台積電月營收公告等近期重要事件。"
+      "隔夜美股與匯率表現：費城半導體下跌 1.6%、那斯達克下跌 0.96%、標普 500 下跌 0.9%、台積電 ADR 下跌 0.67%、美元兌台幣報 33.07 且漲幅 0.18%。",
+      "台股技術結構：加權指數收盤價 38835.27 點，下跌 240.64 點，跌幅 0.62%，月線在 38497.7 點，季線在 42014.23 點，RSI 指標 48.58 處於空方弱勢區，MACD 狀態為零軸下反彈黃金交叉。",
+      "近期事件與新聞催化：包含 2027-01-08 美國 12 月非農就業報告、2027-01-10 台積電與上市櫃月營收公告截止、2027-01-13 美國 12 月 CPI 消費者物價指數，並關注中時新聞網與商傳媒等相關美股與總經報導。"
     ],
-    "coreReminder": "面對加權指數處於空方弱勢區與月線之下，持有 0050 與 00685L 的長線投資人宜保持耐心，關注總經數據變化並做好資金配置。",
-    "satelliteReminder": "短線操作請嚴守多空關鍵線 38491 點，上方第一上檔目標看 39467 點，下方最近支撐看 37940 點。"
+    "coreReminder": "面對加權指數處於空方弱勢區與季線下方，持有 0050 與 00685L 等核心長線部位的投資人宜保持耐心，嚴守資金配置，無須隨夜盤與美股短線波動過度恐慌。",
+    "satelliteReminder": "衛星短線操作務必緊盯多空關鍵線與最近支撐 38788 點，若跌破需嚴格控管風險，上檔則看第一上檔目標 39337 點。"
   },
   "news": [
     {
       "tag": "美股／費半",
-      "title": "年底大調倉！「木頭姐」大砍輝達掃貨台積電 14天砸6億狂敲近6萬股",
-      "source": "FTNN 新聞網",
-      "publishedAt": "12/31 23:00",
-      "link": "https://news.google.com/rss/articles/CBMiS0FVX3lxTE1VMGRRTDc1RHBkeVFwM3dmSlRoSUd1NHV0Vzd2S0tzdWY4SkI4aG5OcWphR0ozVzFlb2FrZDJFT0NFT2pBY3cwRjRUVQ?oc=5"
+      "title": "2027台股首戰危險！川普恐再打伊朗夜盤又崩509點、台積電ADR殺低- 財經",
+      "source": "中時新聞網",
+      "publishedAt": "01/01 11:12",
+      "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE1pVnBYVnA4MUJwTWctdjVCQzhoeDFKRlZBRUp4U25XcnZnVGtiSDFSQTczOWpLbDVzNjZCNzlxTl8zczFRbjJLT09Fa1ZzemxuSy1FZFFBb2RnWF80c1dEYlNGeFh2X002U0p3T1Rn?oc=5"
     },
     {
       "tag": "台指期／台股",
-      "title": "快訊》台指期夜盤失守39K 走跌320點 費半挫逾1％",
-      "source": "中時新聞網",
-      "publishedAt": "12/31 22:37",
-      "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9yVW44R0dSSlZha0hBakc4SlMxbXNNOFVlLTRZVll1QWdfSXZERVlMRHVLQzY5T1hBTVJxN1o5eTRkQVp4ci15OURNWU45cTM0anFFVVBBVzJjSlNBQ1pOYVVnbi1FMFhZOTVKYnF3?oc=5"
+      "title": "台股2027開盤前就受驚！台指期夜盤一度重挫810點，網友喊：「天崩開局！」",
+      "source": "JUKSY 街星",
+      "publishedAt": "01/01 17:46",
+      "link": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE1NZ3ZBLXRBLUZHS0dfSGFVRUhJUE1pRXZ1YWtPdkl3am1MVHBPZGFpTFd0eWlaWW9td3N1TnJCVVpuUEtlRmJMcmNjaWc?oc=5"
     },
     {
       "tag": "總經／聯準會",
-      "title": "破5％！美債殖利率預計在年底創下25年新高",
-      "source": "自由時報",
-      "publishedAt": "12/31 13:46",
-      "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTFA1c1V3MHlnTkNnVlJSOE5pcm5mVkpQNmdvWFdHZzBnWUxRdHR1V2pTbHNFVThyZzNqYWtuUVhNQUlNb1hhTXM2SzB5cDh1UEktYTVrNWZST04?oc=5"
+      "title": "美債殖利率創1999年來年底新高 房貸利率衝破7%買家承壓",
+      "source": "商傳媒 - SUN MEDIA",
+      "publishedAt": "01/01 12:18",
+      "link": "https://news.google.com/rss/articles/CBMi9gJBVV95cUxNcHJxcU1JdjhzZ0pONXVoTUVCNElBcUlOTkFfQmtDampuV2RsRlE5czVvTjI2S0xIZzVkaEtxbVdCVUhzbnEwQThHMGtKVjRPNFhSWXQ4UUVnNy1RNE1OZUVDYXNWei14VE1ZTnBRQnBVY1h2V09EWFo3R1A0QXdQOEl3eVgyVm9NX2EtdEpnR2FwcVZWcWpLZ1NaN2dGR3NoSHpKa1QwaGRQZnFxSWNiSlBnN2lQZ0V6RUZRVVpOVjZqNGVFNkdfUERQZ3M2eGRxX0JmTm92LVdYbjdLNDMzblVWSjh6cTE2TFh6MU1JXzNVQWJMX2QxQXdkYVRudHZuX2pLU0Z6aUpYdzVxS3R6dWVFNzkzRDlFamhDWTZWbFp5VUFLcUVrQlk4M1k5MFlXYy1Xc0FvYW9XRXlkR1pYd2FqZ3plTmwwbjBBM1dKVGxON2dVTnJldjkyQmNqOFg0NXVWTlR6dFJ3czc0S3dGblVLLUZwZw?oc=5"
     },
     {
       "tag": "台指期／台股",
-      "title": "快訊／美股封關日走低！台指期夜盤「大跳水」翻黑 震盪逾400點",
-      "source": "TVBS新聞",
-      "publishedAt": "12/31 22:48",
-      "link": "https://news.google.com/rss/articles/CBMiT0FVX3lxTFBTbFJBeGpxMjFiZzlfd1dmVTJvNXlnaDJoZTlUMm5PT0JsZWRwY0ptZW1hTDl0d3Y4LXJjcDZfQWdrcEYtNEZ4enBHa0sxQjA?oc=5"
+      "title": "1/1台美休市！夜盤先跌509點、油價衝90美元，1/4開盤先看3件事",
+      "source": "vocus.cc",
+      "publishedAt": "01/01 22:30",
+      "link": "https://news.google.com/rss/articles/CBMiXkFVX3lxTFBoTWh3YkdReGt1VDExV2hwenB3OUpJci1yRmZkWF9QbWp5YlpaajZaWGZqTzdSSGtBcFNqN0Y4TmFUVERBRVIxdlcyRlRsdEU0NzJFWmowRG44WDRzbVHSAWNBVV95cUxQalVJVE5tWjVxZy1jaDU2UnJWZG45SjJMRm9va2pTQnp2Rk5UeHRvQ0VzRHVBTnFtOUcxb1pHcEN5VERrUlFTQUpySkpvOXZRVm8wM0RIOEplUXRONGVWTGtGVlE?oc=5"
     },
     {
       "tag": "台指期／台股",
-      "title": "台指期夜盤封關前力拚39K？上半場竟由紅翻黑",
-      "source": "經濟日報",
-      "publishedAt": "12/31 21:35",
-      "link": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE1BZkFwRmFaVE5mQWVxV2prTXFsWWtDRXUydFQ2OVl3eVpKOUZzUEMxNHgyb1AxUWtlSkl3VTR0dnFpWWNKVVVkZkE5RUxxNUd6ekVaX1BpcnFEWW_SAWBBVV95cUxPbk4wWXFYSDRHZnMzU2o5QWprbUhnYjFuUkNVTmw2aXpyY3lBcG1tS3I4ekZGRkNjWlY5RV9nQ1lqUlJlN3FpM1BHMU82ZVVKb1NPR09iVVlyYWc1UlI1Q2o?oc=5"
+      "title": "鴻海股價224.5元遇夜盤跌509點！1月4日開紅盤守得住220嗎？",
+      "source": "vocus.cc",
+      "publishedAt": "01/01 20:20",
+      "link": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE9FVEpZT05qWnFiNEVLeDhMU1NBb1JJclVXSzNmUjBhdV9KV3ZnN1JxSWlRNFF2NTg4MkE2a0l2dUFJaXkwWkxCbk5YOU1ubEhUeVJMUkZDQjI4WDkzLVHSAWNBVV95cUxNdXVvXy0xYVcyM2tKMlJxY05KWUtlbi1RRlhEQmFmWExvd0NHOU02d2lzRkNYUlBxdzJuYWRFQkhZYTZaaHEwYUFGTDZSYmNQSzNlSDNjS3JIc1daMGZ3d2lnSnM?oc=5"
     }
   ]
 }

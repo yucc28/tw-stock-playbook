@@ -1,5 +1,13 @@
 [
   {
+    "tradeDate": "2027-01-02",
+    "generatedAt": "2027-01-02 05:49:12 TST",
+    "headline": "加權前日收 38,835.27 ｜ 費半 -1.60%",
+    "keyLine": 38788,
+    "anchorClose": 38835.27,
+    "pdfPath": "reports/daily/2027-01-02.pdf"
+  },
+  {
     "tradeDate": "2027-01-01",
     "generatedAt": "2027-01-01 05:48:49 TST",
     "headline": "台指期夜盤收 38,366（-509 / -1.31%） ｜ 費半 -1.60%",
